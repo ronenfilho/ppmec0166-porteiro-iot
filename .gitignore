@@ -33,3 +33,7 @@ CLAUDE.md
 
 # Logs locais de build
 *.log
+
+# Bases públicas da avaliação (baixadas por tools/avaliacao/baixar_dados.sh; não versionar)
+dados/
+.venv/

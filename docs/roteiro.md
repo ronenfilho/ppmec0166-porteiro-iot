@@ -10,5 +10,5 @@
 | 3 | Webserver + upload | Página com captura, redimensionamento por canvas e POST; resposta JSON combinada | ✅ 03/out — API 17/17 + iPhone 1,0 s ponta a ponta ([resultados](resultados/marco3.md)); falta Android |
 | 4 | Cadastro/exclusão via página | Enroll, listagem e DELETE | ✅ 03/out (entrou no marco 3) |
 | 5 | Nó WROOM | Assina o MQTT e aciona LCD, LED, buzzer e relé | — |
-| 6 | Avaliação | Reconhecimento: LFW (FAR×FRR, top-1) + voluntários com termo. Contagem: ~30 fotos com gabarito. Latência p50/p95, memória | — |
+| 6 | Avaliação | Reconhecimento: LFW (DIR×FPIR, rank-1, capacidade). Contagem: Penn-Fudan + COCO (precisão/recall, MAE). Latência e memória | ✅ 03/out — [resultados](resultados/marco6-avaliacao.md): capacidade 479, limiar recomendado 0,40 |
 | 7 | Relatório técnico e apresentação | — | — |
