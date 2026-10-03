@@ -105,10 +105,24 @@ Casamento guloso previsão × verdade com IoU ≥ 0,5. O erro de contagem é *pr
 
 | # | Mudança | Base na evidência |
 |---|---|---|
-| 1 | Limiar padrão **0,50 → 0,40** (`CONFIG_PORTEIRO_LIMIAR_PADRAO=40`) | DIR +8 a +20 pontos percentuais com FPIR ≤ 1% até N=400 (seção 1.3) |
-| 2 | Partição `storage` **1 MB → 4 MB** (opcional) | Capacidade de 479 → ~1.900 cadastros; flash e PSRAM comportam (seção 1.1) |
+| 1 | Limiar padrão **0,50 → 0,40** (`CONFIG_PORTEIRO_LIMIAR_PADRAO=40`) | DIR +8 a +20 pontos percentuais com FPIR ≤ 1% até N=400 (seção 1.3). **Não aplicado, por decisão do autor:** o limiar segue em 0,50 e prioriza não aceitar desconhecidos. Pode ser ajustado por requisição (`?limiar=`). |
+| 2 | Partição `storage` **1 MB → 4 MB** | Capacidade de 479 → ~1.900 cadastros; flash e PSRAM comportam (seção 1.1). **✅ Aplicado em 03/out/2026** (seção 5). |
 | 3 | Orientar o cadastro com 3–5 fotos por pessoa (já está na página) | Erro dominante é rejeição; várias fotos aumentam a chance de uma estar próxima |
 
 ## 4. Procedimento de segurança da base durante o teste
 
 A bateria de reconhecimento apaga a base. Antes, a partição `storage` (0x6E6000, 1 MB) foi copiada com `esptool read_flash` para `dados/backup/`, fora do git: são embeddings biométricos e ficam só no computador do autor. Os arquivos foram extraídos com o `fatfsparse.py` do ESP-IDF para conferência. Ao final, a partição foi regravada com `write_flash` e a API confirmou os 7 cadastros originais.
+
+## 5. Ampliação da partição de cadastros (aplicada em 03/out/2026)
+
+- `partitions.csv`: `storage` passou de **1 MB para 4 MB**, ainda em `0x6E6000`, terminando em `0xAE6000` de 16 MB. A partição do app não mudou.
+- **Migração sem perder a base.** Mudar o tamanho invalida o layout do FAT e do wear-leveling, e o firmware reformataria a partição no boot. Para evitar isso:
+  1. Os arquivos extraídos do backup (`face.db`, `nomes.txt`) foram empacotados numa imagem FAT de 4 MB com `wl_fatfsgen.py` do ESP-IDF (setor de 4096 B, nomes longos).
+  2. A imagem foi conferida com `fatfsparse.py`: o `face.db` saiu idêntico byte a byte.
+  3. A imagem foi gravada **no mesmo `write_flash`** do bootloader, da tabela de partições e do app.
+- **Verificação na placa:**
+  - `GET /api/cadastros` mostra os 7 cadastros originais.
+  - Uma consulta de pessoa não cadastrada saiu como desconhecida (sim 0,156).
+  - Cadastro de teste (id 8) → reconhecido (0,798) → excluído: o FAT gerado no computador aceita gravação e exclusão pelo firmware.
+- **Capacidade nova estimada em ~1.900 cadastros**, limitada pela PSRAM (~3,9 MB ÷ 2 KB). Essa estimativa **não foi medida**; a bateria de capacidade (`avaliar_reconhecimento.py --max-cadastros 2000`) mediria, mas apaga a base, então exige backup antes.
+- Para gravar do zero em outra placa basta `idf.py flash`: o firmware formata a `storage` vazia no primeiro boot.

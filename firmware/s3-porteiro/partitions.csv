@@ -4,4 +4,5 @@
 nvs,       data,  nvs,      0xA000,      20K,
 phy_init,  data,  phy,      0xf000,      4K,
 factory,   app,   factory,  0x010000,    7000K,
-storage,   data,  fat,      ,            1M,
+# storage ampliada de 1M para 4M (03/out/2026): capacidade medida de 479 cadastros com 1M -> ~1.900 com 4M
+storage,   data,  fat,      ,            4M,

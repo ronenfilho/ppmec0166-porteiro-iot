@@ -33,6 +33,7 @@ python3 tools/teste_api.py http://IP_DO_S3 --token SEU_TOKEN
 ## Ajustes em relação ao exemplo
 
 - Flash de 16 MB (`sdkconfig.defaults.esp32s3`); o exemplo assume 8 MB.
+- Partição `storage` (base de rostos, FAT) com **4 MB**: ~1.900 cadastros estimados; com 1 MB, a capacidade medida era de 479 (ver avaliação).
 - `CONFIG_SPIRAM_XIP_FROM_PSRAM=n`: dobra a PSRAM livre com custo de latência < 1% (ver marco 2).
 - `pedestrian_detect` travado em `==0.3.2`.
 - `human_face_recognition` travado em `==0.3.2` (esp-dl 3.3.13).
