@@ -9,4 +9,6 @@ dependencies:
     version: '*'
   # Versão fixada (ata do comitê, 01/out/2026): esp-dl 3.3.13 vem como dependência transitiva.
   espressif/human_face_recognition:
+    version: ==0.3.2
+  espressif/pedestrian_detect:
     version: '==0.3.2'

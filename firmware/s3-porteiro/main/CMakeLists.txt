@@ -3,6 +3,7 @@ set(src_dirs        ./)
 set(include_dirs    ./)
 
 set(requires    human_face_recognition
+                pedestrian_detect
                 spiflash_fatfs
                 esp_psram
                 esp_timer)

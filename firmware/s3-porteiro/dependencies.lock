@@ -246,6 +246,17 @@ dependencies:
       registry_url: https://components.espressif.com
       type: service
     version: 3.0.3
+  espressif/pedestrian_detect:
+    component_hash: 882a6986cb5e7e9bb8e87861fb42379a7eeb2f4a4a78104c6a78f42a6cb35fb4
+    dependencies:
+    - name: espressif/esp-dl
+      registry_url: https://components.espressif.com
+      require: private
+      version: ~3.3.0
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 0.3.2
   espressif/usb_host_uvc:
     component_hash: f20c4e4dea50536e2e29daaf589b5f5984402284c155867daef27d6b64869f78
     dependencies:
@@ -276,6 +287,7 @@ dependencies:
 direct_dependencies:
 - espressif/esp32_s3_eye_noglib
 - espressif/human_face_recognition
-manifest_hash: 0bf288663f4c675f882ffe04ba232c17ce98b764b88cfdb05602d3ec277767f8
+- espressif/pedestrian_detect
+manifest_hash: be15f1fb2bbbc98cdd89436f77956849072819a6a8b6f0fb446f9d0f4d5e43dc
 target: esp32s3
 version: 2.0.0

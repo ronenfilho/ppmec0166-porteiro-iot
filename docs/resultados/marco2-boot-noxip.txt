@@ -1,0 +1,97 @@
+I (427) esp_image: segment 1: paddr=0022e10c vaddr=3fc9bc00 sizeESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x15 (USB_UART_CHIP_RESET),boot:0x8 (SPI_FAST_FLASH_BOOT)
+Saved PC:0x42006b90
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x1700
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31c0
+entry 0x403c894c
+I (24) boot: ESP-IDF v5.5.1 2nd stage bootloader
+I (24) boot: compile time Oct  3 2026 15:34:22
+I (25) boot: Multicore bootloader
+I (25) boot: chip revision: v0.2
+I (27) boot: efuse block revision: v1.3
+I (31) qio_mode: Enabling default flash chip QIO
+I (35) boot.esp32s3: Boot SPI Speed : 80MHz
+I (39) boot.esp32s3: SPI Mode       : QIO
+I (43) boot.esp32s3: SPI Flash Size : 16MB
+I (47) boot: Enabling RNG early entropy source...
+I (51) boot: Partition Table:
+I (54) boot: ## Label            Usage          Type ST Offset   Length
+I (60) boot:  0 nvs              WiFi data        01 02 0000a000 00005000
+I (67) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (73) boot:  2 factory          factory app      00 00 00010000 006d6000
+I (80) boot:  3 storage          Unknown data     01 81 006e6000 00100000
+I (86) boot: End of partition table
+I (90) esp_image: segment 0: paddr=00010020 vaddr=3c1f0020 size=21e0e4h (2220260) map
+I (427) esp_image: segment 1: paddr=0022e10c vaddr=3fc9bc00 size=01f0ch (  7948) load
+I (428) esp_image: segment 2: paddr=00230020 vaddr=42000020 size=1e65d4h (1992148) map
+I (726) esp_image: segment 3: paddr=004165fc vaddr=3fc9db0c size=01498h (  5272) load
+I (727) esp_image: segment 4: paddr=00417a9c vaddr=40378000 size=13b78h ( 80760) load
+I (745) esp_image: segment 5: paddr=0042b61c vaddr=50000000 size=00020h (    32) load
+I (753) boot: Loaded app from partition at offset 0x10000
+I (753) boot: Disabling RNG early entropy source...
+I (763) octal_psram: vendor id    : 0x0d (AP)
+I (763) octal_psram: dev id       : 0x02 (generation 3)
+I (764) octal_psram: density      : 0x03 (64 Mbit)
+I (766) octal_psram: good-die     : 0x01 (Pass)
+I (770) octal_psram: Latency      : 0x01 (Fixed)
+I (774) octal_psram: VCC          : 0x01 (3V)
+I (778) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (783) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (788) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (793) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (798) octal_psram: DriveStrength: 0x00 (1/1)
+I (803) MSPI Timing: PSRAM timing tuning index: 5
+I (806) esp_psram: Found 8MB PSRAM device
+I (810) esp_psram: Speed: 80MHz
+I (813) cpu_start: Multicore app
+I (1101) esp_psram: SPI SRAM memory test OK
+I (1110) cpu_start: Pro cpu start user code
+I (1110) cpu_start: cpu freq: 240000000 Hz
+I (1110) app_init: Application information:
+I (1110) app_init: Project name:     s3_porteiro
+I (1115) app_init: App version:      7967b98-dirty
+I (1119) app_init: Compile time:     Oct  3 2026 15:34:11
+I (1124) app_init: ELF file SHA256:  02c7ecb0d...
+I (1129) app_init: ESP-IDF:          v5.5.1
+I (1133) efuse_init: Min chip rev:     v0.0
+I (1136) efuse_init: Max chip rev:     v0.99 
+I (1141) efuse_init: Chip rev:         v0.2
+I (1144) heap_init: Initializing. RAM available for dynamic allocation:
+I (1151) heap_init: At 3FCA10E0 len 00048630 (289 KiB): RAM
+I (1156) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (1161) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+I (1168) spi_flash: detected chip: generic
+I (1172) spi_flash: flash io: qio
+I (1175) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (1181) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (1188) main_task: Started on CPU0
+I (1198) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (1198) main_task: Calling app_main()
+I (1198) s3_porteiro: PSRAM inicializada: sim, tamanho: 8192 KB | XIP_FROM_PSRAM: desligado
+I (1208) s3_porteiro: [memoria] boot                       interna livre= 294 KB (min  294 KB) | PSRAM livre= 8189 KB (min  8189 KB, maior bloco  8064 KB)
+I (1548) s3_porteiro: [tempo] decode 300x300 (musk2)         1a=   23.9 | min=   23.8 med=   23.8 p95=   23.8 max=   23.8 ms (n=10)
+I (2428) s3_porteiro: [tempo] decode 640x480 (pedestrian)    1a=   77.7 | min=   77.7 med=   77.8 p95=   77.8 max=   77.8 ms (n=10)
+I (2608) s3_porteiro: [memoria] imagens decodificadas      interna livre= 293 KB (min  283 KB) | PSRAM livre= 6205 KB (min  6205 KB, maior bloco  6144 KB)
+W (2768) dl::Model: minimize() will delete unused inference variables, breaking model testing/debugging.
+W (3198) dl::Model: minimize() will delete unused inference variables, breaking model testing/debugging.
+W (3218) dl::Model: minimize() will delete unused inference variables, breaking model testing/debugging.
+I (4678) s3_porteiro: [memoria] rosto: 3 cadastrados       interna livre= 258 KB (min  223 KB) | PSRAM livre= 4527 KB (min  3735 KB, maior bloco  3648 KB)
+I (5228) s3_porteiro: [tempo] rosto: detectar (musk2)        1a=   41.7 | min=   41.0 med=   41.0 p95=   41.0 max=   41.0 ms (n=10)
+I (8118) s3_porteiro: [tempo] rosto: reconhecer (musk2)      1a=  252.8 | min=  252.0 med=  252.1 p95=  252.1 max=  252.1 ms (n=10)
+I (8368) s3_porteiro: [resultado] rosto musk2 -> id: 3, sim: 0.797307 (esperado id 3 = musk1)
+W (8478) dl::Model: minimize() will delete unused inference variables, breaking model testing/debugging.
+I (9808) s3_porteiro: [tempo] pessoas: detectar (640x480)    1a=  238.1 | min=  119.9 med=  119.9 p95=  119.9 max=  119.9 ms (n=10)
+I (9818) s3_porteiro: [memoria] dois modelos carregados    interna livre= 234 KB (min  179 KB) | PSRAM livre= 3616 KB (min  3615 KB, maior bloco  3136 KB)
+I (9948) s3_porteiro: [resultado] pessoas detectadas na cena: 3
+I (9948) s3_porteiro: [resultado]   pessoa score=0.884 box=[144,187,251,464]
+I (9948) s3_porteiro: [resultado]   pessoa score=0.879 box=[284,195,368,462]
+I (9958) s3_porteiro: [resultado]   pessoa score=0.786 box=[412,226,490,396]
+I (9958) s3_porteiro: [resultado] rostos detectados na cena de rua: 0
+I (9998) s3_porteiro: [memoria] ocioso (modelos + base)    interna livre= 235 KB (min  179 KB) | PSRAM livre= 4779 KB (min  3615 KB, maior bloco  3136 KB)
+I (12638) s3_porteiro: [tempo] combinado 640x480 (dec+pes+rosto) 1a=  234.4 | min=  234.4 med=  234.4 p95=  234.4 max=  234.4 ms (n=10)
+I (12638) s3_porteiro: [memoria] fim                        interna livre= 235 KB (min  179 KB) | PSRAM livre= 4779 KB (min  3615 KB, maior bloco  3136 KB)
+I (13118) s3_porteiro: benchmark concluido
