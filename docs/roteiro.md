@@ -1,0 +1,14 @@
+# Roteiro
+
+> Datas provisórias: a data de entrega ainda não foi definida.
+
+| # | Marco | Critério de pronto | Status |
+|---|---|---|---|
+| 0 | Base ESP-DL compilando no IDF 5.5.1 | `idf.py build` ok com target esp32s3, 16 MB, PSRAM octal | ✅ 03/out |
+| 1 | PSRAM + exemplo rodando na placa | Boot com `PSRAM inicializada: sim, tamanho: 8192 KB`; `id`/`sim` do musk2 logados; tempos por etapa anotados | ⏳ gravar na placa |
+| 2 | Contagem de pessoas | `pedestrian_detect` sobre imagem embutida; PSRAM com os dois modelos medida | — |
+| 3 | Webserver + upload | Página com captura, redimensionamento por canvas e POST; resposta JSON combinada | — |
+| 4 | Cadastro/exclusão via página | Enroll, listagem e DELETE | — |
+| 5 | Nó WROOM | Assina o MQTT e aciona LCD, LED, buzzer e relé | — |
+| 6 | Avaliação | Reconhecimento: LFW (FAR×FRR, top-1) + voluntários com termo. Contagem: ~30 fotos com gabarito. Latência p50/p95, memória | — |
+| 7 | Relatório técnico e apresentação | — | — |
