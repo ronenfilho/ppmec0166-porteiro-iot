@@ -1,12 +1,4 @@
 dependencies:
-  espressif/esp32_p4_function_ev_board_noglib:
-    rules:
-    - if: target == esp32p4
-    version: '*'
-  espressif/esp32_s3_eye_noglib:
-    rules:
-    - if: target == esp32s3
-    version: '*'
   # Versão fixada (ata do comitê, 01/out/2026): esp-dl 3.3.13 vem como dependência transitiva.
   espressif/human_face_recognition:
     version: ==0.3.2

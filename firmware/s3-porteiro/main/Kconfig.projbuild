@@ -1,14 +1,30 @@
-menu "example: human_face_recognition"
+menu "Porteiro"
+    config PORTEIRO_LIMIAR_PADRAO
+        int "limiar de similaridade padrao (x100)"
+        range 0 100
+        default 50
+        help
+            Similaridade de cosseno minima para considerar um rosto reconhecido, multiplicada por 100.
+            Pode ser sobrescrita por requisicao com /api/consulta?limiar=0.xx.
+
+    config PORTEIRO_MAX_UPLOAD_KB
+        int "tamanho maximo da foto recebida (KB)"
+        default 256
+        help
+            Fotos acima disso sao recusadas com 413. A pagina reduz para 640 px no maior lado (~40-120 KB).
+
+    config PORTEIRO_RUN_BENCHMARK
+        bool "rodar o benchmark do marco 2 no boot"
+        default n
+        help
+            Mede latencia e memoria dos modelos sobre JPEGs embutidos (base propria bench.db) antes de subir a rede.
+
     choice DB_FILE_SYSTEM
         prompt "database file system"
         default DB_FATFS_FLASH
         help
-            fatfs support flash/sdcard. spiffs only support flash.
+            Mantido do exemplo do ESP-DL. O porteiro usa o FAT na flash interna.
         config DB_FATFS_FLASH
             bool "fatfs_flash"
-        config DB_FATFS_SDCARD
-            bool "fatfs_sdcard"
-        config DB_SPIFFS
-            bool "spiffs"
     endchoice
 endmenu

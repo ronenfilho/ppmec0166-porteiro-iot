@@ -2,16 +2,33 @@
 
 Baseado no exemplo oficial [`human_face_recognition`](https://github.com/espressif/esp-dl/tree/master/examples/human_face_recognition) do ESP-DL 3.3.13.
 
-## Estado atual (marco 2)
+## Estado atual (marco 3)
 
-O `app_main` é um **benchmark na placa**, ainda sem rede, sobre JPEGs embutidos em `faces/`:
+O S3 conecta no Wi-Fi e serve:
 
-- **Reconhecimento facial:** cadastra `bill1`, `bill2` e `musk1` e reconhece `musk2`.
-- **Contagem de pessoas:** `pedestrian_detect` na cena `pedestrian.jpg`, de 640×480.
-- **Consulta combinada:** decodificar + pessoas + rosto, sobre 640×480.
-- **Medição:** cada etapa roda 10 vezes, com mín/mediana/p95. A memória (interna e PSRAM, incluindo o maior bloco livre) é registrada em cada fase.
+- `GET /`: página de captura para o celular. Reduz a foto para 640 px no navegador e desenha o resultado.
+- `POST /api/consulta[?limiar=]`: JPEG cru. Conta pessoas e reconhece cada rosto.
+- `POST /api/cadastro?nome=` (header `X-Admin-Token`): cadastra o único rosto da foto.
+- `GET` / `DELETE /api/cadastros`, `GET /api/status`.
 
-Resultados: [marco 1](../../docs/resultados/marco1.md) · [marco 2](../../docs/resultados/marco2.md).
+Resultados: [marco 1](../../docs/resultados/marco1.md) · [marco 2](../../docs/resultados/marco2.md) · [marco 3](../../docs/resultados/marco3.md).
+
+## Configuração
+
+1. Copie `main/secrets.h.example` para `main/secrets.h` (fica fora do git) e preencha:
+   - Wi-Fi: **rede de 2,4 GHz**, porque o ESP32-S3 não opera em 5 GHz;
+   - nome e senha do AP de reserva;
+   - token de administrador.
+2. `idf.py menuconfig` → **Porteiro**:
+   - limiar de similaridade padrão;
+   - tamanho máximo do upload;
+   - benchmark no boot (opcional).
+
+Teste ponta a ponta da API, de um computador na mesma rede:
+
+```
+python3 tools/teste_api.py http://IP_DO_S3 --token SEU_TOKEN
+```
 
 ## Ajustes em relação ao exemplo
 
@@ -20,7 +37,7 @@ Resultados: [marco 1](../../docs/resultados/marco1.md) · [marco 2](../../docs/r
 - `pedestrian_detect` travado em `==0.3.2`.
 - `human_face_recognition` travado em `==0.3.2` (esp-dl 3.3.13).
 - Removidos os perfis de outros chips (P4, S31).
-- O exemplo ainda depende do BSP `esp32_s3_eye_noglib`. Funciona no N16R8; será substituído por montagem direta do FAT quando o webserver entrar.
+- BSP `esp32_s3_eye_noglib` removido (marco 3): o FAT é montado direto pelo componente `spiflash_fatfs`.
 
 ## Gravar e monitorar
 

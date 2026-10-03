@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porteiro IoT</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --tx:#1d2330; --mut:#667085; --pri:#2563eb; --ok:#16a34a; --no:#dc2626; --ped:#2563eb; --bd:#e4e7ec; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1218; --card:#181c24; --tx:#e6e9ef; --mut:#98a2b3; --bd:#2a303c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--tx); }
+  header { padding:16px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:2px 0 0; color:var(--mut); font-size:13px; }
+  nav { display:flex; gap:6px; padding:0 16px; }
+  nav button { flex:1; padding:10px; border:1px solid var(--bd); background:var(--card); color:var(--tx); border-radius:10px; font-size:15px; }
+  nav button.on { background:var(--pri); border-color:var(--pri); color:#fff; }
+  section { display:none; margin:12px 16px; padding:16px; background:var(--card); border:1px solid var(--bd); border-radius:14px; }
+  section.on { display:block; }
+  label.btn, button.btn { display:block; width:100%; padding:14px; margin:8px 0; text-align:center; border:0; border-radius:10px; background:var(--pri); color:#fff; font-size:16px; }
+  button.sec { background:transparent; color:var(--no); border:1px solid var(--no); }
+  input[type=text], input[type=password] { width:100%; padding:12px; margin:6px 0; border:1px solid var(--bd); border-radius:10px; background:var(--bg); color:var(--tx); font-size:16px; }
+  input[type=file] { display:none; }
+  canvas { width:100%; height:auto; border-radius:10px; margin-top:10px; display:none; }
+  .resumo { font-size:18px; margin:12px 0 4px; }
+  .mut { color:var(--mut); font-size:13px; }
+  ul { list-style:none; padding:0; margin:8px 0; }
+  li { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--bd); }
+  li button { border:1px solid var(--no); color:var(--no); background:transparent; border-radius:8px; padding:6px 10px; }
+  .msg { min-height:1.4em; margin-top:8px; }
+  .ok { color:var(--ok); } .no { color:var(--no); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Porteiro IoT</h1>
+  <p>Inferência no ESP32-S3 · a foto não sai da rede local e não é armazenada</p>
+</header>
+<nav>
+  <button data-tab="consulta" class="on">Consultar</button>
+  <button data-tab="cadastro">Cadastrar</button>
+  <button data-tab="lista">Cadastros</button>
+</nav>
+
+<section id="consulta" class="on">
+  <label class="btn" for="fConsulta">📷 Tirar foto e consultar</label>
+  <input id="fConsulta" type="file" accept="image/*" capture="environment">
+  <div class="msg" id="mConsulta"></div>
+  <div class="resumo" id="resumo"></div>
+  <canvas id="cv"></canvas>
+  <div class="mut" id="tempos"></div>
+</section>
+
+<section id="cadastro">
+  <input id="nome" type="text" placeholder="Nome da pessoa" maxlength="60" autocomplete="off">
+  <input id="token" type="password" placeholder="Token de administrador">
+  <p class="mut">Uma pessoa por foto, de frente. Cadastre 3 a 5 fotos por pessoa, com consentimento. Só o embedding (vetor numérico) é guardado.</p>
+  <label class="btn" for="fCadastro">📷 Tirar foto e cadastrar</label>
+  <input id="fCadastro" type="file" accept="image/*" capture="user">
+  <div class="msg" id="mCadastro"></div>
+</section>
+
+<section id="lista">
+  <ul id="ul"></ul>
+  <button class="btn sec" id="limpar">Excluir todos os cadastros</button>
+  <div class="msg" id="mLista"></div>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const LADO_MAX = 640, QUALIDADE = 0.85;
+
+// Abas
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button, section').forEach(e => e.classList.remove('on'));
+  b.classList.add('on'); $(b.dataset.tab).classList.add('on');
+  if (b.dataset.tab === 'lista') carregarLista();
+});
+
+// Token guardado só neste navegador
+try { $('token').value = localStorage.getItem('token') || ''; } catch (e) {}
+$('token').onchange = () => { try { localStorage.setItem('token', $('token').value); } catch (e) {} };
+
+// Reduz a foto para no máximo 640 px no maior lado, respeitando a orientação EXIF, e gera JPEG.
+// Uma foto de 12 MP decodificada não caberia na PSRAM do ESP32-S3 (~36 MB contra 8 MB).
+async function reduzir(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(1, LADO_MAX / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', QUALIDADE));
+  return { blob, bmp: c };
+}
+
+async function enviar(url, blob, extraHeaders = {}) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', ...extraHeaders }, body: blob });
+  const j = r.status === 204 ? {} : await r.json();
+  if (!r.ok) throw new Error(j.erro || ('HTTP ' + r.status));
+  return j;
+}
+
+function desenhar(img, res) {
+  const cv = $('cv'), g = cv.getContext('2d');
+  cv.width = img.width; cv.height = img.height; cv.style.display = 'block';
+  g.drawImage(img, 0, 0);
+  g.lineWidth = Math.max(2, img.width / 200); g.font = `bold ${Math.max(14, img.width / 30)}px system-ui`;
+  for (const p of res.pessoas) {
+    const [x1, y1, x2, y2] = p.box; g.strokeStyle = '#2563eb'; g.strokeRect(x1, y1, x2 - x1, y2 - y1);
+  }
+  for (const f of res.rostos) {
+    const [x1, y1, x2, y2] = f.box, cor = f.reconhecido ? '#16a34a' : '#dc2626';
+    g.strokeStyle = cor; g.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    const txt = (f.reconhecido ? f.nome : 'desconhecido') + ` ${f.similaridade.toFixed(2)}`;
+    const tw = g.measureText(txt).width + 8, th = parseInt(g.font.match(/\d+/)[0]) + 6;
+    g.fillStyle = cor; g.fillRect(x1, Math.max(0, y1 - th), tw, th);
+    g.fillStyle = '#fff'; g.fillText(txt, x1 + 4, Math.max(th - 6, y1 - 6));
+  }
+}
+
+$('fConsulta').onchange = async (ev) => {
+  const file = ev.target.files[0]; ev.target.value = ''; if (!file) return;
+  $('mConsulta').textContent = 'Processando no ESP32-S3…'; $('mConsulta').className = 'msg';
+  $('resumo').textContent = ''; $('tempos').textContent = '';
+  try {
+    const t0 = performance.now();
+    const { blob, bmp } = await reduzir(file);
+    const res = await enviar('/api/consulta', blob);
+    const total = performance.now() - t0;
+    desenhar(bmp, res);
+    const nomes = res.rostos.filter(f => f.reconhecido).map(f => f.nome);
+    const desc = res.num_rostos - res.num_reconhecidos;
+    $('resumo').innerHTML = `<b>${res.num_pessoas}</b> pessoa(s) na foto · ` +
+      (nomes.length ? `<span class="ok">reconhecido(s): ${nomes.join(', ')}</span>` : 'ninguém reconhecido') +
+      (desc > 0 ? ` · <span class="no">${desc} rosto(s) desconhecido(s)</span>` : '');
+    const t = res.tempos_ms;
+    $('tempos').textContent = `ESP32-S3: decode ${t.decode.toFixed(0)} · pessoas ${t.pessoas.toFixed(0)} · ` +
+      `rostos ${t.rostos.toFixed(0)} · reconhecer ${t.reconhecer.toFixed(0)} = ${t.inferencia_total.toFixed(0)} ms · ` +
+      `ponta a ponta ${total.toFixed(0)} ms · ${res.largura}×${res.altura}, ${(res.bytes_jpeg / 1024).toFixed(0)} KB`;
+    $('mConsulta').textContent = '';
+  } catch (e) { $('mConsulta').textContent = 'Erro: ' + e.message; $('mConsulta').className = 'msg no'; }
+};
+
+$('fCadastro').onchange = async (ev) => {
+  const file = ev.target.files[0]; ev.target.value = ''; if (!file) return;
+  const nome = $('nome').value.trim();
+  if (!nome) { $('mCadastro').textContent = 'Informe o nome antes da foto.'; $('mCadastro').className = 'msg no'; return; }
+  $('mCadastro').textContent = 'Cadastrando…'; $('mCadastro').className = 'msg';
+  try {
+    const { blob } = await reduzir(file);
+    const res = await enviar('/api/cadastro?nome=' + encodeURIComponent(nome), blob, { 'X-Admin-Token': $('token').value });
+    $('mCadastro').textContent = `Cadastrado: ${res.nome} (id ${res.id}).`; $('mCadastro').className = 'msg ok';
+  } catch (e) { $('mCadastro').textContent = 'Erro: ' + e.message; $('mCadastro').className = 'msg no'; }
+};
+
+async function carregarLista() {
+  const ul = $('ul'); ul.innerHTML = '';
+  const lista = await (await fetch('/api/cadastros')).json();
+  if (!lista.length) { ul.innerHTML = '<li class="mut">Nenhum cadastro.</li>'; return; }
+  for (const c of lista) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>${c.nome} <span class="mut">#${c.id}</span></span>`;
+    const b = document.createElement('button'); b.textContent = 'Excluir';
+    b.onclick = () => excluir('id=' + c.id);
+    li.appendChild(b); ul.appendChild(li);
+  }
+}
+
+async function excluir(q) {
+  const r = await fetch('/api/cadastros?' + q, { method: 'DELETE', headers: { 'X-Admin-Token': $('token').value } });
+  $('mLista').textContent = r.ok ? 'Excluído.' : 'Erro: ' + ((await r.json()).erro || r.status);
+  $('mLista').className = 'msg ' + (r.ok ? 'ok' : 'no');
+  carregarLista();
+}
+$('limpar').onclick = () => { if (window.confirm('Excluir todos os cadastros?')) excluir('todos=1'); };
+</script>
+</body>
+</html>

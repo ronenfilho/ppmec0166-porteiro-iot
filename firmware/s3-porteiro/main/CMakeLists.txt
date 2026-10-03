@@ -6,16 +6,15 @@ set(requires    human_face_recognition
                 pedestrian_detect
                 spiflash_fatfs
                 esp_psram
-                esp_timer)
-
-if (IDF_TARGET STREQUAL "esp32s3")
-    list(APPEND requires esp32_s3_eye_noglib
-                         esp_lcd)
-elseif (IDF_TARGET STREQUAL "esp32p4")
-    list(APPEND requires esp32_p4_function_ev_board_noglib
-                         esp_lcd)
-endif()
+                esp_timer
+                esp_wifi
+                esp_netif
+                nvs_flash
+                esp_http_server
+                json)
 
 file(GLOB embed_files "${PROJECT_DIR}/faces/*.jpg")
 
-idf_component_register(SRC_DIRS ${src_dirs} INCLUDE_DIRS ${include_dirs} REQUIRES ${requires} EMBED_FILES ${embed_files})
+idf_component_register(SRC_DIRS ${src_dirs} INCLUDE_DIRS ${include_dirs} REQUIRES ${requires}
+                       EMBED_FILES ${embed_files}
+                       EMBED_TXTFILES web/index.html)

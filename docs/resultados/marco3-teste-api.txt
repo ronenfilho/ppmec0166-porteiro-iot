@@ -1,0 +1,28 @@
+1. status e página
+  [ok] GET /api/status 200 — {"uptime_s": 19, "cadastros": 0, "limiar_padrao": 0.5, "max_upload_kb": 256, "memoria_kb": {"interna_livre": 136, "psram_livre": 6041, "psram_maior_bloco": 6016}}
+  [ok] GET / serve a página
+2. segurança e validação
+  [ok] cadastro sem token correto -> 401
+  [ok] upload > limite -> 413
+  [ok] corpo que não é JPEG -> 422 — {'erro': 'nao foi possivel decodificar o JPEG'}
+3. cadastro
+  [ok] limpar base -> 204
+  [ok] cadastrar bill1.jpg como Bill -> 201 — {'id': 1, 'nome': 'Bill'} em 904 ms
+  [ok] cadastrar bill2.jpg como Bill -> 201 — {'id': 2, 'nome': 'Bill'} em 961 ms
+  [ok] cadastrar musk1.jpg como Elon -> 201 — {'id': 3, 'nome': 'Elon'} em 996 ms
+  [ok] cadastro de foto sem rosto frontal -> 422 — {'erro': 'nenhum rosto na foto'}
+  [ok] lista com 3 cadastros — [{'id': 1, 'nome': 'Bill'}, {'id': 2, 'nome': 'Bill'}, {'id': 3, 'nome': 'Elon'}]
+4. consulta
+  [ok] musk2 reconhecido como Elon — sim=0.797307014465332, id=3
+  [ok] cena de rua: 3 pessoas, 0 rostos — pessoas=3, rostos=0
+  [ok] limiar 0.95 -> musk2 não reconhecido — sim=0.797
+5. exclusão (contorno do bug de id do esp-dl)
+  [ok] excluir o 1º cadastro (Bill) -> 204
+  [ok] após excluir id 1, musk2 continua sendo Elon (id certo) — id=3, nome=Elon
+  [ok] excluir id inexistente -> 404
+6. latência (10 repetições cada)
+  musk2.jpg: inferência no S3 mediana 439.4 ms | requisição completa (rede+S3) mediana 565.3 ms, máx 610.2 ms
+  pedestrian.jpg: inferência no S3 mediana 236.4 ms | requisição completa (rede+S3) mediana 571.6 ms, máx 587.1 ms
+  memória: {'interna_livre': 95, 'psram_livre': 4716, 'psram_maior_bloco': 4352}
+
+TUDO OK

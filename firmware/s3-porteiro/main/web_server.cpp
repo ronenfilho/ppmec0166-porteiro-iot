@@ -1,0 +1,309 @@
+#include "web_server.hpp"
+
+#include "cJSON.h"
+#include "esp_check.h"
+#include "esp_heap_caps.h"
+#include "esp_http_server.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "porteiro.hpp"
+#include "secrets.h"
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+static const char *TAG = "web";
+
+extern const char index_html_start[] asm("_binary_index_html_start");
+extern const char index_html_end[] asm("_binary_index_html_end");
+
+namespace {
+
+constexpr size_t MAX_UPLOAD = CONFIG_PORTEIRO_MAX_UPLOAD_KB * 1024;
+
+// ---------- utilitários ----------
+
+esp_err_t enviar_json(httpd_req_t *req, cJSON *json, const char *status = "200 OK")
+{
+    char *txt = cJSON_PrintUnformatted(json);
+    cJSON_Delete(json);
+    httpd_resp_set_status(req, status);
+    httpd_resp_set_type(req, "application/json");
+    esp_err_t ret = httpd_resp_sendstr(req, txt);
+    free(txt);
+    return ret;
+}
+
+esp_err_t erro_json(httpd_req_t *req, const char *status, const char *msg)
+{
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddStringToObject(j, "erro", msg);
+    return enviar_json(req, j, status);
+}
+
+bool autorizado(httpd_req_t *req)
+{
+    char token[64] = {0};
+    return httpd_req_get_hdr_value_str(req, "X-Admin-Token", token, sizeof(token)) == ESP_OK &&
+        strcmp(token, ADMIN_TOKEN) == 0;
+}
+
+std::string url_decode(const char *s)
+{
+    std::string out;
+    for (; *s; s++) {
+        if (*s == '+') {
+            out += ' ';
+        } else if (*s == '%' && s[1] && s[2]) {
+            char hex[3] = {s[1], s[2], 0};
+            out += (char)strtol(hex, nullptr, 16);
+            s += 2;
+        } else {
+            out += *s;
+        }
+    }
+    return out;
+}
+
+// Lê um parâmetro da query string (já decodificado). Retorna false se ausente.
+bool query_param(httpd_req_t *req, const char *chave, std::string &valor)
+{
+    size_t len = httpd_req_get_url_query_len(req);
+    if (len == 0) {
+        return false;
+    }
+    std::string q(len + 1, '\0');
+    char bruto[128] = {0};
+    if (httpd_req_get_url_query_str(req, q.data(), q.size()) != ESP_OK ||
+        httpd_query_key_value(q.c_str(), chave, bruto, sizeof(bruto)) != ESP_OK) {
+        return false;
+    }
+    valor = url_decode(bruto);
+    return true;
+}
+
+// Recebe o corpo (JPEG cru) num buffer em PSRAM. Responde o erro HTTP e retorna nullptr em caso de falha.
+uint8_t *receber_jpeg(httpd_req_t *req, size_t &len)
+{
+    len = req->content_len;
+    if (len == 0) {
+        erro_json(req, "400 Bad Request", "corpo vazio: envie a foto como image/jpeg");
+        return nullptr;
+    }
+    if (len > MAX_UPLOAD) {
+        erro_json(req, "413 Payload Too Large", "foto grande demais: reduza para 640 px no maior lado");
+        return nullptr;
+    }
+    auto *buf = (uint8_t *)heap_caps_malloc(len, MALLOC_CAP_SPIRAM);
+    if (!buf) {
+        erro_json(req, "503 Service Unavailable", "sem memoria para receber a foto");
+        return nullptr;
+    }
+    size_t lido = 0;
+    while (lido < len) {
+        int r = httpd_req_recv(req, (char *)buf + lido, len - lido);
+        if (r == HTTPD_SOCK_ERR_TIMEOUT) {
+            continue;
+        }
+        if (r <= 0) {
+            heap_caps_free(buf);
+            return nullptr; // conexão caiu: não há como responder
+        }
+        lido += r;
+    }
+    return buf;
+}
+
+cJSON *caixa_json(const Caixa &c)
+{
+    cJSON *j = cJSON_CreateObject();
+    int box[4] = {c.x1, c.y1, c.x2, c.y2};
+    cJSON_AddItemToObject(j, "box", cJSON_CreateIntArray(box, 4));
+    cJSON_AddNumberToObject(j, "score", c.score);
+    return j;
+}
+
+void add_memoria(cJSON *j)
+{
+    cJSON *m = cJSON_AddObjectToObject(j, "memoria_kb");
+    cJSON_AddNumberToObject(m, "interna_livre", heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024);
+    cJSON_AddNumberToObject(m, "psram_livre", heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
+    cJSON_AddNumberToObject(m, "psram_maior_bloco", heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) / 1024);
+}
+
+// ---------- handlers ----------
+
+esp_err_t get_index(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    return httpd_resp_send(req, index_html_start, index_html_end - index_html_start);
+}
+
+// POST /api/consulta[?limiar=0.5]  corpo: image/jpeg
+esp_err_t post_consulta(httpd_req_t *req)
+{
+    int64_t t0 = esp_timer_get_time();
+    size_t len;
+    uint8_t *jpeg = receber_jpeg(req, len);
+    if (!jpeg) {
+        return ESP_OK;
+    }
+    float recebimento_ms = (esp_timer_get_time() - t0) / 1000.0f;
+
+    std::string s;
+    float limiar = query_param(req, "limiar", s) ? strtof(s.c_str(), nullptr) : -1.0f;
+
+    ConsultaResultado r;
+    esp_err_t ret = porteiro::consultar(jpeg, len, limiar, r);
+    heap_caps_free(jpeg);
+    if (ret != ESP_OK) {
+        return erro_json(req, "422 Unprocessable Entity", "nao foi possivel decodificar o JPEG");
+    }
+
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "largura", r.largura);
+    cJSON_AddNumberToObject(j, "altura", r.altura);
+    cJSON_AddNumberToObject(j, "limiar", limiar < 0 ? porteiro::limiar_padrao() : limiar);
+    cJSON_AddNumberToObject(j, "num_pessoas", r.pessoas.size());
+    cJSON *pessoas = cJSON_AddArrayToObject(j, "pessoas");
+    for (const auto &p : r.pessoas) {
+        cJSON_AddItemToArray(pessoas, caixa_json(p));
+    }
+    int reconhecidos = 0;
+    cJSON *rostos = cJSON_AddArrayToObject(j, "rostos");
+    for (const auto &f : r.rostos) {
+        cJSON *rj = caixa_json(f.caixa);
+        cJSON_AddNumberToObject(rj, "id", f.id);
+        cJSON_AddNumberToObject(rj, "similaridade", f.similaridade);
+        cJSON_AddBoolToObject(rj, "reconhecido", f.reconhecido);
+        if (f.reconhecido) {
+            cJSON_AddStringToObject(rj, "nome", f.nome.c_str());
+            reconhecidos++;
+        } else {
+            cJSON_AddNullToObject(rj, "nome");
+        }
+        cJSON_AddItemToArray(rostos, rj);
+    }
+    cJSON_AddNumberToObject(j, "num_rostos", r.rostos.size());
+    cJSON_AddNumberToObject(j, "num_reconhecidos", reconhecidos);
+    cJSON *t = cJSON_AddObjectToObject(j, "tempos_ms");
+    cJSON_AddNumberToObject(t, "recebimento", recebimento_ms);
+    cJSON_AddNumberToObject(t, "decode", r.tempos.decode_ms);
+    cJSON_AddNumberToObject(t, "pessoas", r.tempos.pessoas_ms);
+    cJSON_AddNumberToObject(t, "rostos", r.tempos.rostos_ms);
+    cJSON_AddNumberToObject(t, "reconhecer", r.tempos.reconhecer_ms);
+    cJSON_AddNumberToObject(t, "inferencia_total", r.tempos.total_ms);
+    cJSON_AddNumberToObject(t, "requisicao_total", (esp_timer_get_time() - t0) / 1000.0f);
+    cJSON_AddNumberToObject(j, "bytes_jpeg", len);
+    add_memoria(j);
+
+    ESP_LOGI(TAG, "consulta %dx%d %u B: %d pessoas, %d rostos (%d reconhecidos) em %.0f ms", r.largura, r.altura,
+             (unsigned)len, (int)r.pessoas.size(), (int)r.rostos.size(), reconhecidos, r.tempos.total_ms);
+    return enviar_json(req, j);
+}
+
+// POST /api/cadastro?nome=Fulano  header X-Admin-Token  corpo: image/jpeg com exatamente 1 rosto
+esp_err_t post_cadastro(httpd_req_t *req)
+{
+    if (!autorizado(req)) {
+        return erro_json(req, "401 Unauthorized", "token de administrador invalido");
+    }
+    std::string nome;
+    if (!query_param(req, "nome", nome) || nome.empty() || nome.size() > 60 || nome.find(';') != std::string::npos) {
+        return erro_json(req, "400 Bad Request", "informe ?nome= (ate 60 caracteres, sem ';')");
+    }
+    size_t len;
+    uint8_t *jpeg = receber_jpeg(req, len);
+    if (!jpeg) {
+        return ESP_OK;
+    }
+    Cadastro c;
+    std::string erro;
+    esp_err_t ret = porteiro::cadastrar(jpeg, len, nome, c, erro);
+    heap_caps_free(jpeg);
+    if (ret != ESP_OK) {
+        return erro_json(req, "422 Unprocessable Entity", erro.c_str());
+    }
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "id", c.id);
+    cJSON_AddStringToObject(j, "nome", c.nome.c_str());
+    return enviar_json(req, j, "201 Created");
+}
+
+// GET /api/cadastros
+esp_err_t get_cadastros(httpd_req_t *req)
+{
+    cJSON *arr = cJSON_CreateArray();
+    for (const auto &c : porteiro::listar()) {
+        cJSON *j = cJSON_CreateObject();
+        cJSON_AddNumberToObject(j, "id", c.id);
+        cJSON_AddStringToObject(j, "nome", c.nome.c_str());
+        cJSON_AddItemToArray(arr, j);
+    }
+    return enviar_json(req, arr);
+}
+
+// DELETE /api/cadastros?id=N  ou  ?todos=1   header X-Admin-Token
+esp_err_t delete_cadastros(httpd_req_t *req)
+{
+    if (!autorizado(req)) {
+        return erro_json(req, "401 Unauthorized", "token de administrador invalido");
+    }
+    std::string v;
+    esp_err_t ret;
+    if (query_param(req, "todos", v) && v == "1") {
+        ret = porteiro::excluir_todos();
+    } else if (query_param(req, "id", v)) {
+        ret = porteiro::excluir(atoi(v.c_str()));
+    } else {
+        return erro_json(req, "400 Bad Request", "informe ?id=N ou ?todos=1");
+    }
+    if (ret == ESP_ERR_NOT_FOUND) {
+        return erro_json(req, "404 Not Found", "id inexistente");
+    }
+    if (ret != ESP_OK) {
+        return erro_json(req, "500 Internal Server Error", "falha ao excluir");
+    }
+    httpd_resp_set_status(req, "204 No Content");
+    return httpd_resp_send(req, nullptr, 0);
+}
+
+// GET /api/status
+esp_err_t get_status(httpd_req_t *req)
+{
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "uptime_s", esp_timer_get_time() / 1000000);
+    cJSON_AddNumberToObject(j, "cadastros", porteiro::listar().size());
+    cJSON_AddNumberToObject(j, "limiar_padrao", porteiro::limiar_padrao());
+    cJSON_AddNumberToObject(j, "max_upload_kb", CONFIG_PORTEIRO_MAX_UPLOAD_KB);
+    add_memoria(j);
+    return enviar_json(req, j);
+}
+
+} // namespace
+
+esp_err_t web_server_start()
+{
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.stack_size = 8192;
+    cfg.max_uri_handlers = 8;
+    cfg.recv_wait_timeout = 10;
+    cfg.send_wait_timeout = 10;
+    cfg.lru_purge_enable = true;
+    httpd_handle_t server = nullptr;
+    ESP_RETURN_ON_ERROR(httpd_start(&server, &cfg), TAG, "falha ao iniciar o httpd");
+
+    const httpd_uri_t rotas[] = {
+        {.uri = "/", .method = HTTP_GET, .handler = get_index, .user_ctx = nullptr},
+        {.uri = "/api/consulta", .method = HTTP_POST, .handler = post_consulta, .user_ctx = nullptr},
+        {.uri = "/api/cadastro", .method = HTTP_POST, .handler = post_cadastro, .user_ctx = nullptr},
+        {.uri = "/api/cadastros", .method = HTTP_GET, .handler = get_cadastros, .user_ctx = nullptr},
+        {.uri = "/api/cadastros", .method = HTTP_DELETE, .handler = delete_cadastros, .user_ctx = nullptr},
+        {.uri = "/api/status", .method = HTTP_GET, .handler = get_status, .user_ctx = nullptr},
+    };
+    for (const auto &r : rotas) {
+        ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &r), TAG, "falha ao registrar %s", r.uri);
+    }
+    ESP_LOGI(TAG, "servidor HTTP no ar (upload max %d KB)", CONFIG_PORTEIRO_MAX_UPLOAD_KB);
+    return ESP_OK;
+}
