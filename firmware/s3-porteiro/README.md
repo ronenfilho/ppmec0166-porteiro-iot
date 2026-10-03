@@ -19,7 +19,7 @@ O `app_main` ainda é o do exemplo: cadastra `bill1`, `bill2` e `musk1` (imagens
 
 ## Gravar e monitorar
 
-O N16R8 não tem auto-reset: segure **BOOT**, toque **RST** e solte **BOOT** antes do flash.
+Nesta placa o reset automático pelo USB-Serial/JTAG funcionou (03/out); se o flash não conectar, segure **BOOT**, toque **RST** e solte **BOOT**.
 
 ```
 idf.py set-target esp32s3   # só na primeira vez
@@ -27,4 +27,4 @@ idf.py build
 idf.py -p /dev/cu.usbmodemXXXX flash monitor
 ```
 
-Anote no [roteiro](../../docs/roteiro.md) os tempos e a memória do primeiro boot: são os primeiros dados do relatório.
+Resultados do primeiro boot: [docs/resultados/marco1.md](../../docs/resultados/marco1.md).

@@ -1,0 +1,102 @@
+I (348) esp_image: segment 1: paddr=001ac77c vaddr=3fc9bf00 sizeESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x15 (USB_UART_CHIP_RESET),boot:0x8 (SPI_FAST_FLASH_BOOT)
+Saved PC:0x4037fea6
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x1700
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31c0
+entry 0x403c894c
+I (24) boot: ESP-IDF v5.5.1 2nd stage bootloader
+I (24) boot: compile time Oct  3 2026 15:04:56
+I (25) boot: Multicore bootloader
+I (25) boot: chip revision: v0.2
+I (27) boot: efuse block revision: v1.3
+I (31) qio_mode: Enabling default flash chip QIO
+I (35) boot.esp32s3: Boot SPI Speed : 80MHz
+I (39) boot.esp32s3: SPI Mode       : QIO
+I (43) boot.esp32s3: SPI Flash Size : 16MB
+I (47) boot: Enabling RNG early entropy source...
+I (51) boot: Partition Table:
+I (54) boot: ## Label            Usage          Type ST Offset   Length
+I (60) boot:  0 nvs              WiFi data        01 02 0000a000 00005000
+I (67) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (73) boot:  2 factory          factory app      00 00 00010000 006d6000
+I (80) boot:  3 storage          Unknown data     01 81 006e6000 00100000
+I (86) boot: End of partition table
+I (90) esp_image: segment 0: paddr=00010020 vaddr=3c1f0020 size=19c754h (1689428) map
+I (348) esp_image: segment 1: paddr=001ac77c vaddr=3fc9bf00 size=034e4h ( 13540) load
+I (351) esp_image: segment 2: paddr=001afc68 vaddr=40378000 size=003b0h (   944) load
+I (352) esp_image: segment 3: paddr=001b0020 vaddr=42000020 size=1e46ach (1984172) map
+I (654) esp_image: segment 4: paddr=003946d4 vaddr=403783b0 size=13a8ch ( 80524) load
+I (669) esp_image: segment 5: paddr=003a8168 vaddr=50000000 size=00020h (    32) load
+I (677) boot: Loaded app from partition at offset 0x10000
+I (677) boot: Disabling RNG early entropy source...
+I (687) octal_psram: vendor id    : 0x0d (AP)
+I (688) octal_psram: dev id       : 0x02 (generation 3)
+I (688) octal_psram: density      : 0x03 (64 Mbit)
+I (690) octal_psram: good-die     : 0x01 (Pass)
+I (694) octal_psram: Latency      : 0x01 (Fixed)
+I (698) octal_psram: VCC          : 0x01 (3V)
+I (702) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (707) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (712) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (717) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (722) octal_psram: DriveStrength: 0x00 (1/1)
+I (727) MSPI Timing: PSRAM timing tuning index: 5
+I (731) esp_psram: Found 8MB PSRAM device
+I (734) esp_psram: Speed: 80MHz
+I (834) mmu_psram: Read only data copied and mapped to SPIRAM
+I (970) mmu_psram: Instructions copied and mapped to SPIRAM
+I (970) cpu_start: Multicore app
+I (1128) esp_psram: SPI SRAM memory test OK
+I (1137) cpu_start: Pro cpu start user code
+I (1137) cpu_start: cpu freq: 240000000 Hz
+I (1137) app_init: Application information:
+I (1137) app_init: Project name:     s3_porteiro
+I (1141) app_init: App version:      1
+I (1145) app_init: Compile time:     Oct  3 2026 15:04:46
+I (1150) app_init: ELF file SHA256:  d9de63b2f...
+I (1155) app_init: ESP-IDF:          v5.5.1
+I (1158) efuse_init: Min chip rev:     v0.0
+I (1162) efuse_init: Max chip rev:     v0.99 
+I (1166) efuse_init: Chip rev:         v0.2
+I (1170) heap_init: Initializing. RAM available for dynamic allocation:
+I (1177) heap_init: At 3FCA1540 len 000481D0 (288 KiB): RAM
+I (1182) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (1187) esp_psram: Adding pool of 4544K of PSRAM memory to heap allocator
+I (1194) esp_psram: Adding pool of 14K of PSRAM memory gap generated due to end address alignment of drom to the heap allocator
+I (1205) spi_flash: detected chip: generic
+I (1209) spi_flash: flash io: qio
+I (1212) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (1218) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (1225) main_task: Started on CPU0
+I (1235) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (1235) main_task: Calling app_main()
+I (1235) s3_porteiro: PSRAM inicializada: sim, tamanho: 8192 KB
+I (1245) s3_porteiro: [memoria] boot               interna livre=   293 KB (min    293 KB) | PSRAM livre=  4555 KB (min   4555 KB)
+I (1285) s3_porteiro: [tempo] decode bill1.jpg             22.5 ms
+I (1305) s3_porteiro: [tempo] decode bill2.jpg             22.2 ms
+I (1335) s3_porteiro: [tempo] decode musk1.jpg             27.8 ms
+I (1355) s3_porteiro: [tempo] decode musk2.jpg             23.7 ms
+I (1355) s3_porteiro: [tempo] carregar detector             0.0 ms
+I (1355) s3_porteiro: [tempo] carregar reconhecedor         0.0 ms
+I (1365) s3_porteiro: [memoria] modelos carregados interna livre=   291 KB (min    282 KB) | PSRAM livre=  3471 KB (min   3471 KB)
+W (1375) FbsLoader: CONFIG_SPIRAM_RODATA or CONFIG_SPIRAM_XIP_FROM_PSRAM option is on, fbs model is copied to PSRAM.
+W (1415) dl::Model: minimize() will delete unused inference variables, breaking model testing/debugging.
+W (1415) FbsLoader: CONFIG_SPIRAM_RODATA or CONFIG_SPIRAM_XIP_FROM_PSRAM option is on, fbs model is copied to PSRAM.
+W (1435) dl::Model: minimize() will delete unused inference variables, breaking model testing/debugging.
+I (1485) s3_porteiro: [tempo] detectar bill1              109.4 ms
+W (1485) FbsLoader: CONFIG_SPIRAM_RODATA or CONFIG_SPIRAM_XIP_FROM_PSRAM option is on, fbs model is copied to PSRAM.
+W (1575) dl::Model: minimize() will delete unused inference variables, breaking model testing/debugging.
+I (1925) s3_porteiro: [tempo] cadastrar bill1             549.5 ms
+I (1965) s3_porteiro: [tempo] detectar bill2               41.1 ms
+I (2435) s3_porteiro: [tempo] cadastrar bill2             509.5 ms
+I (2475) s3_porteiro: [tempo] detectar musk1               41.1 ms
+I (2865) s3_porteiro: [tempo] cadastrar musk1             429.7 ms
+I (2905) s3_porteiro: [tempo] detectar musk2               41.1 ms
+I (3155) s3_porteiro: [tempo] reconhecer musk2            252.4 ms
+I (3155) s3_porteiro: [memoria] apos inferencia    interna livre=   256 KB (min    206 KB) | PSRAM livre=  2292 KB (min   2292 KB)
+I (3165) s3_porteiro: id: 3, sim: 0.797307
+I (3595) main_task: Returned from app_main()
