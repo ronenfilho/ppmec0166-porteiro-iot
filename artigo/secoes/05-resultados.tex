@@ -259,6 +259,20 @@ impostora, e o DIR varia com o sorteio das sondas: em $N=400$, as duas baterias 
 ambas. Diferenças de DIR de até $\approx$10 pontos percentuais entre pontos não devem,
 portanto, ser atribuídas a $N$.
 
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figuras/amostras.pdf}
+\caption{Exemplos qualitativos, sobre a mesma imagem enviada ao porteiro ($\leq$640~px).
+Linha superior, contagem de pessoas: caixas de referência tracejadas (vermelho) e previstas
+pelo ESP32-S3 contínuas (verde). (a) Penn-Fudan, pedestres próximos: contagem correta.
+(b) COCO, grupo com oclusão mútua: o detector engloba vários jogadores em poucas caixas.
+(c) COCO, pessoas pequenas ao fundo: só uma é detectada. (d) COCO, imagem sem pessoas: o
+único falso positivo da amostra, um pequeno objeto no céu. Linha inferior, robustez do
+reconhecimento: a mesma sonda genuína do LFW original e degradada, com a similaridade de
+cosseno ao cadastro medida no S3 e a decisão no limiar $t=0{,}50$.}
+\label{fig:amostras}
+\end{figure*}
+
 \subsection{Contagem de pessoas}\label{sec:res-contagem}
 
 A Tabela~\ref{tab:contagem} apresenta a contagem de pessoas com casamento guloso entre
@@ -311,7 +325,9 @@ caiu para 0,24. O fator decisivo é a altura da pessoa na imagem: o \textit{reca
 atinge 88\% (Penn-Fudan) e 57\% (COCO) acima de 200~px e fica em no máximo 8\% abaixo de
 100~px. O p95 de requisição acima de 1,2~s corresponde a imagens com vários rostos
 reconhecidos. A bateria repetida com o firmware final produziu previsões idênticas nas
-400 imagens, o que confirma o determinismo da inferência.
+400 imagens, o que confirma o determinismo da inferência. A Fig.~\ref{fig:amostras}(a--d)
+ilustra os três comportamentos: acerto com pessoas próximas, subcontagem por oclusão mútua
+ou por pessoas pequenas e o único falso positivo.
 
 \subsection{Robustez a degradações de captura}\label{sec:res-robustez}
 
@@ -361,3 +377,6 @@ $q$=10 degradaram o desempenho gradualmente, com DIR@0,50 de 0,50--0,59. Desfoqu
 ($r$=4) e imagens de 80~px fizeram o reconhecimento falhar, embora o rosto continuasse
 detectado (DIR@0,50 de 0,01 e 0,22). A oclusão dos olhos ou da boca e do nariz derrubou
 primeiro a detecção (0,75 e 0,33) e depois o reconhecimento (DIR@0,50 $\leq$ 0,06).
+A Fig.~\ref{fig:amostras}(e--h) mostra o efeito numa sonda: a similaridade cai de 0,80 no
+original para 0,63 com pouca luz, ainda reconhecida, e para 0,34 e 0,33 com desfoque forte e
+oclusão da boca e do nariz, ambas recusadas.

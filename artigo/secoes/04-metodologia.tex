@@ -32,6 +32,16 @@ página do celular (orientação EXIF, maior lado $\le$640~px, JPEG com qualidad
 \texttt{POST /api/consulta} do porteiro real; as caixas de referência são reescaladas pelo mesmo
 fator.
 
+\textbf{Representatividade das bases.} Cada base cobre uma parte diferente do problema, e
+nenhuma reproduz exatamente a porta de um prédio. O LFW reúne fotos de imprensa de pessoas
+públicas, coletadas na web, com variação real de pose, luz e expressão; sua população é
+desbalanceada (77,5\% homens e 83,5\% de pessoas brancas~\cite{sis:han2014demographics}), o que
+limita conclusões sobre a população brasileira. O Penn-Fudan traz pedestres em pé, próximos
+e quase sem oclusão, e representa o caso favorável à contagem num ponto de acesso. O COCO
+traz cenas cotidianas variadas, com muitas pessoas pequenas, parcialmente ocultas ou
+agrupadas, e funciona como caso desfavorável. A Fig.~\ref{fig:amostras} mostra exemplos de
+cada fonte.
+
 \textbf{Identificação em conjunto aberto.} O cenário do porteiro inclui pessoas não cadastradas,
 por isso o protocolo segue a identificação em conjunto aberto~\cite{grother2019frvt,sis:iso19795}.
 A galeria recebe 1 foto de cada identidade do LFW com ao menos 2 fotos, em ordem aleatória fixa
