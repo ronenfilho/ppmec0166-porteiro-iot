@@ -228,3 +228,38 @@ A estimativa prévia de ~1.900 cadastros, limitada pela PSRAM total, não se con
 3. **Degradação gradual**, que a captura deve evitar: pouca luz (20%), desfoque leve, ruído e JPEG q=10 derrubam o DIR@0,50 para 0,50–0,59.
 4. **Falha**: desfoque forte (r=4) e rosto muito pequeno (80 px) destroem o embedding; o rosto ainda é detectado, mas não reconhecido. **Oclusão** de olhos ou de boca/nariz derruba primeiro a **detecção** (0,75 e 0,33), porque o detector precisa dos 5 pontos de referência, e depois o reconhecimento. Pessoas de máscara praticamente não são reconhecidas.
 5. **Para a captura no celular:** luz frontal, foto parada (sem movimento) e rosto ocupando pelo menos ~120 px de uma imagem de 640 px.
+
+## 8. Contagem em multidão: base Mall (03/out/2026)
+
+**Base:** Mall (Chen, Loy, Gong & Xiang, BMVC 2012).
+- Shopping filmado por **câmera fixa elevada**, frames de 640×480 (enviados sem redução, recomprimidos em JPEG q85).
+- 13–53 pessoas por frame, anotadas por **ponto na cabeça** (sem caixa).
+- Foram avaliados 500 frames (1 a cada 4), porque frames consecutivos são quase idênticos.
+
+**Script e dados:** `tools/avaliacao/avaliar_mall.py`; resultados em `avaliacao/mall_{resumo,bruto}.json`.
+
+**Casamento:** uma caixa prevista acerta uma cabeça se o ponto estiver dentro da caixa, no terço superior. O casamento é guloso, 1:1.
+
+| Métrica | Valor |
+|---|---|
+| Pessoas anotadas / previstas | 15.586 / 659 |
+| Por frame (mediana): anotadas × previstas | **31 × 1** |
+| **Recall** (cabeças casadas) | **4,2%** |
+| Precisão (caixas casadas com uma cabeça) | 99,1% |
+| MAE / viés | 29,9 / −29,9 pessoas por frame |
+| Erro relativo médio | 96% |
+| Detector de pessoas (mediana / p95) | 122 / 123 ms |
+| Requisição completa (mediana / p95) | 446 / 677 ms |
+
+| Densidade (pessoas/frame) | Frames | Recall | MAE |
+|---|---|---|---|
+| < 25 | 87 | 5,9% | 19,9 |
+| 25–35 | 267 | 4,3% | 28,6 |
+| 35–45 | 126 | 3,4% | 37,1 |
+| ≥ 45 | 20 | 3,8% | 44,8 |
+
+**Leituras:**
+1. **O detector colapsa nesta cena, mas sem inventar pessoas** (precisão de 99%). Ele detecta só as pessoas mais próximas da câmera, na parte inferior do quadro: as caixas previstas têm altura mediana de 123 px, mínimo de 66 px.
+2. **A densidade não é a causa principal.** O recall é baixo (3–6%) já com menos de 25 pessoas. A inspeção visual dos frames mostra muitas pessoas nítidas e sem oclusão, mas pequenas (estimativa visual de ~60–120 px de altura) e vistas **de cima**. Esse ângulo difere das fotos de pedestres na altura dos olhos, como as do Penn-Fudan.
+   - Uma tentativa de estimar a altura em pixels pelo mapa de perspectiva da base (`pMapN`), calibrado pelas caixas detectadas, deu valores inconsistentes (mediana de 324 px num quadro de 480 px) e foi **descartada**.
+3. **Delimita o escopo do porteiro.** A contagem embarcada serve para pessoas próximas e de frente para a câmera (ponto de acesso), não para monitorar multidões com câmera elevada. Para esse uso seria preciso um modelo de contagem por densidade (crowd counting) ou um detector treinado para vista elevada. Também caberia testar um limiar de score menor que 0,7, que hoje está fixo no componente.
