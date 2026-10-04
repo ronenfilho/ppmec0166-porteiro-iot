@@ -1,0 +1,363 @@
+% 05-resultados -- Resultados
+% Fontes (únicas permitidas para números): docs/resultados/marco1.md, marco2.md (+ marco2-boot-*.txt),
+% marco3.md (+ marco3-teste-api.txt), marco6-avaliacao.md e docs/resultados/avaliacao/*.json.
+% Figuras: .venv/bin/python artigo/scripts/gerar_figuras_resultados.py (lê os JSON; inclui *_4mb.json se existirem).
+% Escala/qualidade LFW: uma única execução (bateria de 4 MB, N=10..1200); a de 1 MB só em tab:capacidade
+% e na frase sobre variação amostral (marco6-avaliacao.md §7.2).
+
+\section{Resultados}\label{sec:resultados}
+
+Esta seção reporta as medições feitas no ESP32-S3 N16R8 seguindo o protocolo da
+Seção~\ref{sec:metodologia}: primeiro o desempenho de cada etapa embarcada, depois o
+sistema ponta a ponta pela rede local, a capacidade da base de cadastros e, por fim, a
+qualidade do reconhecimento facial (LFW), da contagem de pessoas (Penn-Fudan e COCO) e
+a robustez do reconhecimento a degradações de captura.
+
+\subsection{Desempenho embarcado}\label{sec:res-embarcado}
+
+A Tabela~\ref{tab:latencia} traz a latência de cada etapa medida pelo firmware de
+\textit{benchmark} (uma execução de aquecimento seguida de 10 repetições, sem rede), já
+na configuração final, com \texttt{CONFIG\_SPIRAM\_XIP\_FROM\_PSRAM} desligado. As
+duas últimas linhas repetem as etapas dominantes medidas em serviço, com Wi-Fi e
+servidor HTTP ativos, durante a avaliação com bases públicas.
+
+\begin{table}[!t]
+\centering
+\caption{Latência por etapa no ESP32-S3 (240~MHz, ms)}
+\label{tab:latencia}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Etapa & 1ª exec. & Mediana & p95 \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Benchmark sem rede (10 repetições)}} \\
+Decodificar JPEG 300$\times$300 & 23,9 & 23,8 & 23,8 \\
+Decodificar JPEG 640$\times$480 & 77,7 & 77,8 & 77,8 \\
+Detectar rosto (300$\times$300) & 41,7 & 41,0 & 41,0 \\
+Reconhecer rosto (base com 3) & 252,8 & 252,1 & 252,1 \\
+Detectar pessoas (640$\times$480) & 238,1 & 119,9 & 119,9 \\
+Combinado 640$\times$480, sem rosto & 234,4 & 234,4 & 234,4 \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Em serviço, Wi-Fi ativo (avaliação)}} \\
+Detectar pessoas (COCO, 230 imagens) & -- & 121,0 & 122,2 \\
+Reconhecer por rosto (LFW, $N=10$) & -- & 253,5 & 254,3 \\
+\bottomrule
+\end{tabular}
+\vspace{-2mm}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{Efeito do XIP a partir da PSRAM: memória livre e latência (mediana)}
+\label{tab:xip}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & XIP ligado & XIP desligado \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{PSRAM livre, KB (maior bloco contíguo)}} \\
+Boot & 4.036 (3.968) & 8.189 (8.064) \\
+Rosto, 3 cadastros + 2 imagens & 1.665 (848) & 4.527 (3.648) \\
+Dois modelos + 2 imagens & 1.068 (848) & 3.616 (3.136) \\
+Ocioso: modelos + base & 2.232 (1.344) & 4.779 (3.136) \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Latência, ms}} \\
+Detectar rosto & 40,6 & 41,0 (+1,0\%) \\
+Reconhecer rosto & 251,8 & 252,1 (+0,1\%) \\
+Detectar pessoas & 119,5 & 119,9 (+0,3\%) \\
+Combinado 640$\times$480 & 233,2 & 234,4 (+0,5\%) \\
+\bottomrule
+\end{tabular}
+\vspace{-2mm}
+\end{table}
+
+\textbf{Achados.} A execução é determinística: a variação entre repetições ficou
+em até 0,1~ms em todas as etapas, e a mediana em serviço difere menos de 1,5~ms da
+medida sem rede. O reconhecimento (extração do \textit{embedding} MobileFaceNet mais
+busca na base, $\approx$252~ms) é a etapa mais cara, seguido pelo detector de pessoas
+($\approx$120~ms; a primeira execução custa o dobro por causa da carga preguiçosa
+do modelo). Uma consulta típica com um rosto em foto de 640$\times$480 soma
+234,4 + 252,1 $\approx$ 0,49~s no processador. A Tabela~\ref{tab:xip} mostra que
+desligar o XIP a partir da PSRAM mais que dobra a PSRAM livre com o sistema ocioso
+(2.232 $\to$ 4.779~KB), porque os pesos deixam de ficar duplicados (cópia do
+\textit{rodata} no boot e nova cópia feita pelo ESP-DL ao carregar), ao custo de no
+máximo 1,0\% de latência; por isso o XIP desligado é a configuração padrão. Com o XIP
+ligado, uma rodada que manteve cinco imagens decodificadas simultaneamente deixou só
+277~KB de PSRAM livres e a alocação contígua de 900~KB do \textit{buffer} RGB de
+640$\times$480 falhou, o que motivou a fila de profundidade 1 do firmware.
+
+\subsection{Sistema ponta a ponta}\label{sec:res-ponta-a-ponta}
+
+O teste automatizado da API, executado de um computador na mesma rede local, passou
+nas 17 verificações (17/17): estado e página, segurança e validação (401 sem
+\textit{token}, 413 acima de 256~KB, 422 para corpo que não é JPEG), três cadastros
+(904--996~ms cada, incluindo a gravação na \textit{flash}), recusa de foto sem rosto
+frontal, consulta com limiar padrão e com \texttt{?limiar=0.95}, e exclusão. Após
+excluir o cadastro de id~1, a sonda continuou associada ao id~3 correto, o que valida
+o contorno do erro de indexação do ESP-DL descrito na Seção~\ref{sec:sistema}. Pela
+rede Wi-Fi doméstica de 2,4~GHz (10 repetições), a consulta de uma foto de
+300$\times$300 com um rosto levou 439,4~ms de inferência no S3 e 565,3~ms de
+requisição completa (mediana; máximo 610,2~ms); a de uma cena de 640$\times$480 com
+três pessoas, 236,4~ms e 571,6~ms (máximo 587,1~ms). O transporte acrescentou
+$\approx$130~ms para um JPEG de 24~KB e $\approx$335~ms para um de $\approx$70~KB.
+
+No teste com iPhone (Safari), duas pessoas voluntárias, com consentimento, foram
+cadastradas pela própria página com várias fotos de frente cada e, em seguida,
+fotografadas juntas. A foto enviada (480$\times$640, JPEG de 115~KB gerado a partir do
+HEIC da câmera) resultou em 2 pessoas detectadas e 2 rostos reconhecidos (similaridades
+0,84 e 0,87, limiar 0,5), sem desconhecidos. O tempo no S3 foi de 768~ms
+(decodificação 89, pessoas 120, detecção de rostos 49 e reconhecimento 510~ms, isto é,
+2$\times$$\approx$255~ms) e o tempo ponta a ponta, do toque ao resultado na tela, foi de
+1.024~ms.
+
+\textbf{Achados.} O sistema completo atende à meta de resposta abaixo de 3~s com folga
+($\approx$1,0~s no celular). Como cada rosto exige uma extração de
+\textit{embedding}, o tempo no S3 cresce linearmente com o número de rostos na foto
+($\approx$255~ms por rosto). Com Wi-Fi e servidor HTTP ativos, a RAM interna livre caiu
+de 136~KB (após o boot) para 95~KB (após o teste), enquanto a PSRAM manteve
+4.716~KB livres: em operação, a RAM interna é o recurso mais justo, não a PSRAM.
+
+\subsection{Capacidade e escala da base}\label{sec:res-capacidade}
+
+A capacidade foi medida em duas baterias com o LFW, com o mesmo protocolo e a mesma
+semente: a galeria cresce (uma foto por identidade) até o firmware recusar novos
+cadastros. A primeira usou a partição de cadastros de 1~MB; a segunda, o firmware
+final, com partição de 4~MB, a correção de memória descrita adiante e guardas de
+reserva que recusam o cadastro (HTTP 507) se o maior bloco livre de PSRAM cair abaixo
+de 1.536~KB ou a RAM interna livre abaixo de 40~KB. A
+Tabela~\ref{tab:capacidade} compara as duas, e a Fig.~\ref{fig:latencia-n} mostra o
+tempo de reconhecimento e a PSRAM em função do número $N$ de cadastros.
+
+\begin{table}[!t]
+\centering
+\caption{Capacidade da base de cadastros (LFW)}
+\label{tab:capacidade}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & Partição 1~MB & 4~MB + correção \\
+\midrule
+Cadastros aceitos & 479 & 1.279 \\
+O que limitou & FAT cheio & guarda de PSRAM \\
+Recusas (validação da foto) & 14/493 & 22/1.301 \\
+\quad mais de um rosto / nenhum & 11 / 3 & 15 / 7 \\
+PSRAM consumida por cadastro & $\approx$2,0~KB & $\approx$2,08~KB \\
+PSRAM livre, $N$=25 & 4.670~KB & 4.593~KB \\
+PSRAM livre, maior $N$ medido & 3.918~KB (400) & 2.144~KB (1.200) \\
+Maior bloco livre, maior $N$ & 3.776~KB (400) & 1.760~KB (1.200) \\
+RAM interna livre, $N$=25$\to$maior $N$ & 95$\to$66~KB & 162~KB (estável) \\
+Reconhecer/rosto, $N$=10 & 253,5~ms & 255,8~ms \\
+Reconhecer/rosto, maior $N$ & 263,3~ms (400) & 288,2~ms (1.200) \\
+Custo marginal da busca & 25~$\mu$s/cad. & 27~$\mu$s/cad. \\
+Requisição, maior $N$ & 543,1~ms (400) & 560,8~ms (1.200) \\
+\bottomrule
+\end{tabular}
+\vspace{-2mm}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figuras/res-latencia-n.pdf}
+\caption{Tempo de reconhecimento por rosto (mediana, eixo esquerdo) e PSRAM livre e
+maior bloco livre (eixo direito) em função do número de cadastros $N$ (bateria de
+4~MB). A linha traço-ponto marca a guarda de reserva
+(1.536~KB) que encerrou a bateria em 1.279 cadastros.}
+\label{fig:latencia-n}
+\vspace{-3mm}
+\end{figure}
+
+\textbf{Achados.} Com 1~MB, a base parou em 479 cadastros por falta de espaço no FAT,
+com 3.918~KB de PSRAM ainda livres. Com 4~MB, chegou a 1.279 cadastros
+(2,7$\times$), e o limite passou a ser a guarda de PSRAM, que recusou o cadastro sem
+travar o sistema. Esse limite veio do \textit{maior bloco} contíguo, e não do total
+livre: em $N=1.200$ restavam 2.144~KB, mas o maior bloco era de 1.760~KB, porque os
+$\approx$2~KB de cada cadastro fragmentam o \textit{heap}. A busca exaustiva por cosseno
+tem custo marginal pequeno ($\approx$0,027~ms por cadastro, +32~ms entre $N=10$ e
+$N=1.200$); a extração do \textit{embedding} ($\approx$256~ms) continua dominando.
+Todas as recusas foram de validação da foto (mais de um rosto ou nenhum).
+
+A bateria de 1~MB revelou ainda um vazamento estrutural de RAM interna: a memória livre
+caiu linearmente, $\approx$76~B por cadastro (95~KB em $N=25$ e 51~KB em $N=600$ numa
+reprodução com registro serial), porque os nós das listas da base de
+\textit{embeddings} e do mapa de nomes eram alocados na RAM interna, que também atende
+a pilha Wi-Fi/lwIP. Com \texttt{CONFIG\_SPIRAM\_MALLOC\_ALWAYSINTERNAL=0}, essas
+alocações passaram para a PSRAM: a RAM interna livre subiu de 135 para 162~KB no boot e
+ficou estável em 162~KB de $N=10$ a $N=1.200$, sem custo de latência (consulta com
+rosto em 438~ms, contra 439~ms antes). Ainda assim, a mediana de reconhecimento
+em $N=10$ foi 2,3~ms maior na bateria de 4~MB (Tabela~\ref{tab:capacidade}).
+
+\subsection{Qualidade do reconhecimento facial}\label{sec:res-lfw}
+
+A Tabela~\ref{tab:lfw} apresenta o DIR (Eq.~\ref{eq:dir}) e o FPIR
+(Eq.~\ref{eq:fpir}) da identificação em conjunto aberto na bateria de 4~MB, que cobre
+de $N=10$ a $N=1.200$, além da taxa de acerto em conjunto fechado (\textit{rank}-1); a
+Fig.~\ref{fig:curva-lfw} mostra as curvas completas para quatro tamanhos de base. Cada
+ponto usou 100 sondas impostoras e 100 genuínas (em $N=10$, 25 e 50, apenas $N$
+genuínas), e o detector encontrou rosto em 99--100\% das sondas. Toda a análise
+de escala usa essa única execução. Até $N=100$ ela é idêntica à bateria de 1~MB, pois
+todas as identidades cadastradas viram sonda; acima disso, o sorteio das 100 genuínas
+difere entre as baterias (em $N=400$, só 24 sondas genuínas em comum).
+
+\begin{table}[!t]
+\centering
+\caption{Identificação em conjunto aberto no LFW (partição de 4~MB): \textit{rank}-1,
+DIR e FPIR por tamanho da base $N$ e limiar $t$}
+\label{tab:lfw}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rcccccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{$t=0{,}40$} & \multicolumn{2}{c}{$t=0{,}50$} & $t=0{,}30$ \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-7}
+$N$ & \textit{Rank}-1 & DIR & FPIR & DIR & FPIR & FPIR \\
+\midrule
+10    & 1,00 & 0,80 & 0,00 & 0,60 & 0,00 & 0,01 \\
+25    & 1,00 & 0,84 & 0,00 & 0,64 & 0,00 & 0,03 \\
+50    & 0,98 & 0,90 & 0,00 & 0,76 & 0,00 & 0,09 \\
+100   & 0,98 & 0,93 & 0,00 & 0,82 & 0,00 & 0,12 \\
+200   & 0,96 & 0,93 & 0,00 & 0,83 & 0,00 & 0,26 \\
+300   & 0,96 & 0,89 & 0,00 & 0,79 & 0,00 & 0,42 \\
+400   & 0,96 & 0,90 & 0,01 & 0,79 & 0,01 & 0,48 \\
+500   & 0,95 & 0,93 & 0,01 & 0,83 & 0,01 & 0,58 \\
+600   & 0,96 & 0,93 & 0,03 & 0,79 & 0,01 & 0,64 \\
+800   & 0,97 & 0,93 & 0,05 & 0,80 & 0,01 & 0,67 \\
+1.000 & 0,91 & 0,86 & 0,06 & 0,71 & 0,01 & 0,74 \\
+1.200 & 0,96 & 0,94 & 0,07 & 0,80 & 0,01 & 0,76 \\
+\bottomrule
+\end{tabular}
+\vspace{-2mm}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figuras/res-curva-lfw.pdf}
+\caption{DIR (linhas cheias) e FPIR (linhas tracejadas) em função do limiar $t$ para
+quatro tamanhos de base no LFW (partição de 4~MB). As linhas verticais marcam
+$t=0{,}40$ e o limiar padrão, $t=0{,}50$.}
+\label{fig:curva-lfw}
+\vspace{-3mm}
+\end{figure}
+
+\textbf{Achados.} O limiar padrão $t=0{,}50$ manteve FPIR $\leq$1\% (no máximo 1 de
+100 impostoras) em toda a faixa, até $N=1.200$, ao custo de DIR entre 0,71 e 0,83 para
+$N\geq50$. Em $t=0{,}40$, o DIR foi maior (0,86--0,94 para $N\geq50$), mas o FPIR, nulo
+até $N=300$, subiu para 7\% em $N=1.200$. Em $t=0{,}30$, o falso aceite cresceu de 1\%
+($N=10$) para 76\% ($N=1.200$): cada cadastro novo é mais uma chance de um impostor
+ultrapassar o limiar. Esses resultados sustentam manter o limiar padrão em 0,50 em
+bases grandes; $t=0{,}40$ só preserva FPIR $\leq$1\% até $N\approx500$. O
+\textit{rank}-1 ficou entre 0,95 e 1,00, com exceção de $N=1.000$ (0,91), ponto que
+destoa dos vizinhos (0,97 e 0,96) e é compatível com a variação amostral de 100 sondas.
+O erro dominante, portanto, é a rejeição de genuínos, e não a confusão entre
+identidades. Em $N=1.200$, a similaridade das genuínas teve mediana 0,60, percentil 10
+de 0,46 e mínimo de 0,30; a das impostoras, mediana 0,33, percentil 99 de 0,44 e máximo
+de 0,56. Com 100 sondas por classe, cada ponto percentual de FPIR corresponde a uma
+impostora, e o DIR varia com o sorteio das sondas: em $N=400$, as duas baterias deram
+\textit{rank}-1 de 1,00 e 0,96 e DIR@0,50 de 0,88 e 0,79, com FPIR@0,50 de 0,01 em
+ambas. Diferenças de DIR de até $\approx$10 pontos percentuais entre pontos não devem,
+portanto, ser atribuídas a $N$.
+
+\subsection{Contagem de pessoas}\label{sec:res-contagem}
+
+A Tabela~\ref{tab:contagem} apresenta a contagem de pessoas com casamento guloso entre
+caixas previstas e anotadas (IoU $\geq$ 0,5), e a Fig.~\ref{fig:recall-altura}
+decompõe o \textit{recall} pela altura da pessoa na imagem enviada ($\leq$640~px no
+maior lado). O erro de contagem é definido como previstas menos reais.
+
+\begin{table}[!t]
+\centering
+\caption{Contagem de pessoas (IoU $\geq$ 0,5; limiar de \textit{score} 0,7)}
+\label{tab:contagem}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & Penn-Fudan & COCO & COCO, $\geq$50~px \\
+\midrule
+Imagens / pessoas & 170 / 423 & 230 / 584 & 230 / 440 \\
+Precisão & 0,96 & 0,95 & 0,95 \\
+\textit{Recall} & 0,80 & 0,24 & 0,33 \\
+F1 & 0,88 & 0,39 & 0,48 \\
+Erro absoluto médio & 0,55 & 1,90 & 1,27 \\
+Viés médio & $-$0,41 & $-$1,89 & $-$1,26 \\
+Acerto exato & 65\% & 39\% & 46\% \\
+Acerto $\pm$1 & 89\% & 67\% & 77\% \\
+\midrule
+Detector, med. / p95 (ms) & 121,0 / 122,6 & \multicolumn{2}{c}{121,0 / 122,2} \\
+Requisição, med. / p95 (ms) & 429 / 1.246 & \multicolumn{2}{c}{541 / 1.325} \\
+\bottomrule
+\end{tabular}
+\vspace{-2mm}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figuras/res-recall-altura.pdf}
+\caption{\textit{Recall} do detector de pessoas por faixa de altura na imagem enviada.
+Pessoas por faixa ($<$50, 50--100, 100--200 e $\geq$200~px): Penn-Fudan 4, 13, 49 e 357;
+COCO 144, 110, 141 e 189.}
+\label{fig:recall-altura}
+\vspace{-3mm}
+\end{figure}
+
+\textbf{Achados.} O detector é preciso (precisão de 0,95--0,96 nas duas bases e apenas
+1 falso positivo nas 30 imagens do COCO sem pessoas), mas conta a menos: o viés é
+negativo em todos os recortes. No Penn-Fudan, com pedestres em pé e próximos, o
+\textit{recall} foi de 0,80 e 89\% das imagens tiveram contagem com erro de no máximo
+uma pessoa; no COCO, com cenas variadas e muitas pessoas pequenas, o \textit{recall}
+caiu para 0,24. O fator decisivo é a altura da pessoa na imagem: o \textit{recall}
+atinge 88\% (Penn-Fudan) e 57\% (COCO) acima de 200~px e fica em no máximo 8\% abaixo de
+100~px. O p95 de requisição acima de 1,2~s corresponde a imagens com vários rostos
+reconhecidos. A bateria repetida com o firmware final produziu previsões idênticas nas
+400 imagens, o que confirma o determinismo da inferência.
+
+\subsection{Robustez a degradações de captura}\label{sec:res-robustez}
+
+A Tabela~\ref{tab:robustez} mostra o efeito de 15 degradações de captura, além da
+condição original, sobre o reconhecimento. Foram cadastradas 100 identidades do LFW sem degradação, e 100 sondas
+genuínas e 100 impostoras foram degradadas antes do mesmo preparo aplicado pela página
+do celular.
+
+\begin{table}[!t]
+\centering
+\caption{Robustez a degradações (galeria de 100, LFW). O FPIR foi 0,00 em
+$t=0{,}40$ e $t=0{,}50$ em todas as condições}
+\label{tab:robustez}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Degradação & Detecção & \textit{Rank}-1 & DIR@0,50 & DIR@0,40 \\
+\midrule
+Original                   & 0,98 & 0,98 & 0,82 & 0,93 \\
+Brilho 40\%                & 0,97 & 0,97 & 0,64 & 0,89 \\
+Brilho 20\%                & 0,96 & 0,90 & 0,50 & 0,75 \\
+Contraste 50\%             & 0,99 & 0,99 & 0,76 & 0,93 \\
+Desfoque gaussiano $r$=2   & 0,98 & 0,97 & 0,52 & 0,83 \\
+Desfoque gaussiano $r$=4   & 0,98 & 0,52 & 0,01 & 0,08 \\
+JPEG $q$=20                & 0,99 & 0,99 & 0,69 & 0,91 \\
+JPEG $q$=10                & 0,99 & 0,98 & 0,56 & 0,82 \\
+Ruído gaussiano $\sigma$=15 & 0,99 & 0,99 & 0,59 & 0,81 \\
+Imagem com 160~px          & 0,99 & 0,99 & 0,73 & 0,93 \\
+Imagem com 120~px          & 0,99 & 0,98 & 0,65 & 0,89 \\
+Imagem com 80~px           & 0,99 & 0,94 & 0,22 & 0,59 \\
+Rotação 15°                & 0,98 & 0,98 & 0,76 & 0,92 \\
+Rotação 30°                & 0,84 & 0,82 & 0,65 & 0,77 \\
+Oclusão dos olhos          & 0,75 & 0,41 & 0,05 & 0,12 \\
+Oclusão boca/nariz         & 0,33 & 0,24 & 0,06 & 0,14 \\
+\bottomrule
+\end{tabular}
+\vspace{-2mm}
+\end{table}
+
+\textbf{Achados.} Nenhuma das 15 degradações gerou falso aceite (FPIR nulo em todas as
+condições, com resolução de 1\% dada pelas 100 impostoras): as degradações só reduzem a
+similaridade, e o sistema falha de forma segura, recusando em vez de confundir.
+Contraste baixo, rotação de 15°, JPEG $q$=20, imagens de 120--160~px e brilho de 40\%
+foram tolerados (DIR@0,40 $\geq$ 0,89). Pouca luz (20\%), desfoque leve, ruído e JPEG
+$q$=10 degradaram o desempenho gradualmente, com DIR@0,50 de 0,50--0,59. Desfoque forte
+($r$=4) e imagens de 80~px fizeram o reconhecimento falhar, embora o rosto continuasse
+detectado (DIR@0,50 de 0,01 e 0,22). A oclusão dos olhos ou da boca e do nariz derrubou
+primeiro a detecção (0,75 e 0,33) e depois o reconhecimento (DIR@0,50 $\leq$ 0,06).

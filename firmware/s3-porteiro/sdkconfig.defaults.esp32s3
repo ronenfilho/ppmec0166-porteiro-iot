@@ -21,3 +21,7 @@ CONFIG_FATFS_LFN_HEAP=y
 
 # Marco 3: pilha Wi-Fi/lwIP na PSRAM (preserva RAM interna para DMA e tarefas)
 CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+
+# Alocações comuns vão primeiro para a PSRAM (antes: < 16 KB ficavam na RAM interna, que caía ~76 B por cadastro).
+# A RAM interna fica para quem pede MALLOC_CAP_INTERNAL/DMA, com 32 KB reservados (SPIRAM_MALLOC_RESERVE_INTERNAL).
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0

@@ -1,0 +1,195 @@
+% 03-sistema -- Arquitetura do Sistema
+% Números: docs/resultados/marco1.md, marco2.md, marco3.md, marco6-avaliacao.md e código em firmware/s3-porteiro/.
+
+\section{Arquitetura do Sistema}\label{sec:sistema}
+
+O Porteiro IoT é composto por um nó de inferência baseado em ESP32-S3, que concentra toda a
+percepção e a base biométrica, e por um nó atuador baseado em ESP32-WROOM, que recebe apenas
+eventos. O celular do usuário atua somente como câmera remota e interface: ele não executa
+nenhum modelo e não armazena nenhuma informação biométrica. A Fig.~\ref{fig:arquitetura}
+resume o fluxo de dados.
+
+\subsection{Hardware e ambiente de software}
+
+O nó de inferência é um módulo ESP32-S3 N16R8 (revisão v0.2): processador Xtensa LX7
+\emph{dual-core} a 240~MHz, PSRAM octal de 8~MB a 80~MHz e \emph{flash} quad de
+16~MB~\cite{esp32s3datasheet}. O firmware usa o ESP-IDF v5.5.1~\cite{espidf} e o ESP-DL
+3.3.13~\cite{espdl}, com os componentes \texttt{human\_face\_detect} 0.4.2,
+\texttt{human\_face\_recognition} 0.3.2 e \texttt{pedestrian\_detect} 0.3.2, todos com
+modelos quantizados em 8~bits~\cite{jacob2018quantization} e embutidos na \emph{flash}. O nó
+atuador previsto é um ESP32-WROOM-32 com LCD 16$\times$2 (I\textsuperscript{2}C), LED RGB,
+\emph{buzzer} e relé que simula a fechadura, assinante de eventos publicados pelo S3 via
+MQTT~\cite{sis:mqtt5}; ele está \textbf{em integração} e não faz parte
+dos resultados deste artigo. A rede é Wi-Fi de 2,4~GHz em modo estação; se a rede configurada
+não responder em 20~s, o S3 cria o próprio ponto de acesso, o que torna a demonstração
+independente da infraestrutura local.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  >={Stealth[length=1.6mm]},
+  blk/.style={draw, rounded corners=1pt, align=center, minimum height=5.5mm, inner sep=2pt},
+  ext/.style={blk, fill=black!8},
+  plan/.style={blk, dashed},
+  db/.style={draw, cylinder, shape border rotate=90, aspect=0.25, align=center,
+             minimum height=9mm, inner sep=1.5pt},
+  arr/.style={->, thick},
+]
+  % celular
+  \node[ext, text width=40mm] (cel) at (0,0)
+    {Celular (navegador)\\ redução a $\le$640~px + EXIF, JPEG};
+  % nó S3
+  \node[blk, text width=40mm] (http) at (0,-1.25) {\texttt{esp\_http\_server}: página + API};
+  \node[blk, text width=40mm] (fila) at (0,-2.05) {fila única (mutex, 1 imagem por vez)};
+  \node[blk, text width=40mm] (dec)  at (0,-2.85) {decodificação JPEG $\rightarrow$ RGB888};
+  \node[blk, text width=19mm] (ped)  at (-1.05,-3.85) {detector de pessoas\\ PICO (contagem)};
+  \node[blk, text width=19mm] (face) at (1.05,-3.85) {detector facial\\ MSR+MNP (5 pontos)};
+  \node[blk, text width=19mm] (mfn)  at (1.05,-4.85) {alinhamento 112$\times$112\\ MobileFaceNet};
+  \node[blk, text width=19mm] (busca) at (1.05,-5.85) {busca 1:N\\ por cosseno};
+  \node[db,  text width=12mm] (base) at (3.15,-5.85) {base\\ (FAT na\\ \emph{flash})};
+  \node[blk, text width=40mm] (json) at (0,-6.85) {resposta JSON: caixas, identidades,\\ similaridades, tempos, memória};
+  \node[draw, dotted, rounded corners=2pt, inner sep=4pt,
+        fit=(http) (fila) (dec) (ped) (face) (mfn) (busca) (base) (json)] (s3) {};
+  \node[anchor=north east, font=\scriptsize\bfseries] at (s3.north east) {ESP32-S3 N16R8};
+  % nó atuador (planejado)
+  \node[plan, text width=40mm] (wroom) at (0,-8.45)
+    {ESP32-WROOM atuador (em integração)\\ LCD, LED RGB, \emph{buzzer}, relé};
+  % arestas
+  \draw[arr] (cel) -- node[right, font=\tiny] {HTTP POST \texttt{image/jpeg}} (http);
+  \draw[arr] (http) -- (fila);
+  \draw[arr] (fila) -- (dec);
+  \draw[arr] (dec.south) -- ++(0,-0.2) -| (ped.north);
+  \draw[arr] (dec.south) -- ++(0,-0.2) -| (face.north);
+  \draw[arr] (face) -- (mfn);
+  \draw[arr] (mfn) -- node[right, font=\tiny] {512-d} (busca);
+  \draw[<->, thick] (busca) -- (base);
+  \draw[arr] (ped.south) -- (ped.south |- json.north);
+  \draw[arr] (busca.south) -- (busca.south |- json.north);
+  \draw[arr] (json.west) -- ++(-0.45,0) |- node[pos=0.25, left, font=\tiny, align=right] {JSON} (cel.west);
+  \draw[arr, dashed] (json) -- node[right, font=\tiny] {MQTT: só eventos} (wroom);
+\end{tikzpicture}
+\caption{Arquitetura do Porteiro IoT. Toda a inferência e a base de \emph{embeddings} ficam
+no ESP32-S3; o celular só captura e exibe. Tracejado: nó atuador e publicação MQTT, em integração.}
+\label{fig:arquitetura}
+\end{figure}
+
+\subsection{Pipeline de inferência}
+
+\textbf{Captura e redução no navegador.} A página servida pelo próprio S3 aplica a orientação
+EXIF da foto, reduz o maior lado para no máximo 640~px e recodifica em JPEG com qualidade 0,85
+antes do envio. A redução é necessária: uma foto de 12~MP decodificada em RGB ocuparia cerca de
+36~MB, contra 8~MB de PSRAM, enquanto 640~px preservam rostos grandes o suficiente para o recorte
+de 112$\times$112 do extrator. O servidor recusa corpos acima de 256~KB.
+
+\textbf{Decodificação e contagem.} O JPEG é decodificado em software para RGB888
+(cerca de 900~KB a 640$\times$480). A contagem de pessoas usa o detector PICO do
+\texttt{pedestrian\_detect} (modelo de 435~KB), com limiar de \emph{score} 0,7 e supressão de
+não-máximos (NMS)~\cite{sis:neubeck2006nms} com limiar de IoU 0,5; o número de caixas
+remanescentes é a contagem.
+
+\textbf{Detecção e alinhamento facial.} O detector facial é uma cascata de dois estágios
+(MSR, que propõe regiões, e MNP, que as refina e estima 5 pontos faciais), na linha das
+cascatas de redes leves~\cite{zhang2016mtcnn}. Para cada rosto, os 5 pontos são levados a um
+gabarito canônico por uma transformação de similaridade (escala, rotação e translação) estimada
+por mínimos quadrados~\cite{sis:umeyama1991}, gerando o recorte alinhado de 112$\times$112.
+
+\textbf{Embedding e busca.} O recorte alimenta a MobileFaceNet~\cite{chen2018mobilefacenets},
+que produz um vetor de 512 dimensões normalizado em norma L2. A busca é exaustiva (1:N) por
+similaridade de cosseno entre a sonda $\mathbf{q}$ e cada \emph{embedding} cadastrado
+$\mathbf{g}_i$; como ambos são unitários, ela se reduz a um produto interno:
+\begin{equation}
+  s(\mathbf{q},\mathbf{g}_i)=\frac{\mathbf{q}^{\top}\mathbf{g}_i}{\lVert\mathbf{q}\rVert\,\lVert\mathbf{g}_i\rVert}
+  =\mathbf{q}^{\top}\mathbf{g}_i,
+  \qquad i^{*}=\arg\max_{i} s(\mathbf{q},\mathbf{g}_i).
+  \label{eq:cosseno}
+\end{equation}
+O rosto é declarado reconhecido como $i^{*}$ se $s(\mathbf{q},\mathbf{g}_{i^{*}})\ge t$, com
+limiar padrão $t=0{,}5$, ajustável por configuração ou por requisição. A similaridade do mais
+próximo é devolvida mesmo abaixo do limiar, o que permite varrer $t$ na avaliação
+(Seção~\ref{sec:metodologia}).
+
+\subsection{Interface de programação}
+
+A Tabela~\ref{tab:api} resume a API HTTP. Todas as respostas são JSON; a consulta devolve as
+caixas de pessoas e de rostos, o identificador, o nome e a similaridade de cada rosto, os tempos
+por etapa e a memória livre (total e maior bloco de PSRAM). Corpos inválidos retornam 422 e
+uploads acima do teto, 413.
+
+\begin{table}[!t]
+\centering
+\caption{API HTTP do nó de inferência}
+\label{tab:api}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llp{38mm}@{}}
+\toprule
+Método & Rota & Função \\
+\midrule
+GET    & \texttt{/}                        & Página de captura e cadastro \\
+POST   & \texttt{/api/consulta[?limiar=]}  & Conta pessoas e reconhece todos os rostos \\
+POST   & \texttt{/api/cadastro?nome=}      & Cadastra o único rosto da foto (token) \\
+GET    & \texttt{/api/cadastros}           & Lista \texttt{id} e nome \\
+DELETE & \texttt{/api/cadastros?id=|todos=} & Exclui um ou todos (token) \\
+GET    & \texttt{/api/status}              & Tempo ligado, cadastros, limiar, memória \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Decisões de engenharia}
+
+\textbf{PSRAM sem XIP.} A configuração herdada do exemplo oficial
+(\texttt{CONFIG\_SPIRAM\_XIP\_FROM\_PSRAM}) copia código e dados somente-leitura, incluindo os
+modelos, para a PSRAM no boot, e o ESP-DL copia os modelos novamente ao carregá-los. Com o XIP
+desligado, a PSRAM livre no boot passa de 4.036 para 8.189~KB e, com o sistema ocioso (modelos e
+base carregados), de 2.232 para 4.779~KB, ao custo de menos de 1\% de latência
+(Tabela~\ref{tab:xip}). O XIP foi desligado no firmware final.
+
+\textbf{Uma imagem por vez.} Num ensaio preliminar com várias imagens decodificadas
+simultaneamente, a PSRAM livre caiu para 277~KB e a alocação contígua do buffer RGB falhou,
+levando a reinicializações em laço. Por isso consulta, cadastro e exclusão são serializados por
+um mutex, que funciona como uma fila de profundidade~1, e a imagem é liberada ao fim de cada
+requisição; o maior bloco livre, e não só o total, é monitorado e exposto na API.
+
+\textbf{Todos os rostos e limiar externo.} O reconhecedor de alto nível do ESP-DL trata apenas
+o maior rosto e fixa o limiar em 0,5. O porteiro usa diretamente o extrator e a base, de modo
+que cada rosto detectado é comparado e o limiar fica sob controle da aplicação.
+
+\textbf{Contorno no ESP-DL.} Na versão 3.3.13, \texttt{DataBase::query\_feat} devolve a
+\emph{posição} do \emph{embedding} na lista, e não seu identificador; após uma exclusão, os dois
+divergem e o nome retornado seria o de outra pessoa. Como a lista é mantida em ordem crescente
+de identificador, o firmware converte a posição $k$ no $k$-ésimo identificador vivo. Um teste
+automatizado da API verifica que a identificação continua correta após excluir um cadastro
+anterior.
+
+\textbf{Guarda de PSRAM.} O método \texttt{DataBase::enroll\_feat} não verifica a falha de
+alocação do novo \emph{embedding} (cerca de 2,0~KB de PSRAM por cadastro). O firmware recusa
+cadastros (HTTP 507) quando o maior bloco livre de PSRAM fica abaixo de uma reserva
+configurável, 1.536~KB por padrão, preservando memória para as consultas. Uma segunda guarda
+recusa cadastros se a RAM interna livre cair abaixo de 40~KB, protegendo a pilha Wi-Fi/lwIP.
+Na configuração herdada, alocações menores que 16~KB iam para a RAM interna, e os nós da lista de
+\emph{embeddings} e do mapa de nomes consumiam cerca de 76~B de RAM interna por cadastro (de 95 para
+51~KB livres entre 25 e 600 cadastros). Com \texttt{CONFIG\_SPIRAM\_MALLOC\_ALWAYSINTERNAL=0},
+essas alocações passam à PSRAM, mantendo-se 32~KB internos reservados para DMA; a RAM interna
+livre ficou estável em 162~KB, sem alteração mensurável de latência.
+
+\textbf{Partição de cadastros.} A base persiste em FAT com nivelamento de desgaste numa partição
+da \emph{flash} (\texttt{face.db} com os \emph{embeddings} e \texttt{nomes.txt} com o mapa
+identificador--nome). Cada registro ocupa 2.050~B (2~B de identificador e 512 \emph{floats}).
+Com a partição original de 1~MB, a capacidade medida foi de 479 cadastros
+(Tabela~\ref{tab:capacidade}); como a aplicação usa apenas 4,6~MB da \emph{flash} de 16~MB, a
+partição foi ampliada para 4~MB. A capacidade medida passou a 1.279 cadastros, limitada não pela
+\emph{flash}, mas pela guarda de reserva de PSRAM descrita acima (Seção~\ref{sec:resultados}).
+A migração preservou a base existente: os arquivos foram reempacotados numa imagem FAT de 4~MB
+com as ferramentas do ESP-IDF e gravados junto com o firmware.
+
+\subsection{Privacidade por projeto}
+
+A biometria facial é dado pessoal sensível pela LGPD~\cite{lgpd2018}, e o sistema foi desenhado
+para minimizá-la. (i)~A base guarda apenas \emph{embeddings} e nomes, nunca fotos; a imagem
+recebida existe só na PSRAM durante a requisição. (ii)~Nenhuma imagem ou \emph{embedding} sai do
+nó: a decisão é tomada no S3, e o canal MQTT previsto transporta apenas eventos. (iii)~Cadastro
+e exclusão, individual ou total, exigem um \emph{token} de administrador, e o cadastro pressupõe
+consentimento. (iv)~A decisão não depende do aparelho de quem pede acesso, já que o celular não
+calcula o veredito. Como limitação declarada, o HTTP do S3 opera sem TLS, o que restringe o uso a
+uma rede local isolada.

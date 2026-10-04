@@ -1,0 +1,1255 @@
+{
+ "protocolo": "LFW, identificação em conjunto aberto; 1 foto por identidade na galeria",
+ "cadastros_feitos": 600,
+ "limite_flash_atingido_em": null,
+ "limite_memoria_atingido_em": null,
+ "recusas_cadastro": 16,
+ "recusas_por_motivo": {
+  "mais de um rosto na foto": 13,
+  "nenhum rosto na foto": 3
+ },
+ "pontos": [
+  {
+   "sondas_genuinas": 10,
+   "sondas_impostoras": 100,
+   "taxa_deteccao_rosto": 1.0,
+   "rank1_conjunto_fechado": 1.0,
+   "no_limiar_0_50": {
+    "limiar": 0.5,
+    "DIR": 0.6,
+    "FPIR": 0.0
+   },
+   "melhor_com_FPIR_le_1pct": {
+    "limiar": 0.3,
+    "DIR": 0.8,
+    "FPIR": 0.01
+   },
+   "melhor_com_FPIR_le_5pct": {
+    "limiar": 0.3,
+    "DIR": 0.8,
+    "FPIR": 0.01
+   },
+   "curva": [
+    {
+     "limiar": 0.0,
+     "DIR": 1.0,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.05,
+     "DIR": 1.0,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.1,
+     "DIR": 1.0,
+     "FPIR": 0.88
+    },
+    {
+     "limiar": 0.15,
+     "DIR": 1.0,
+     "FPIR": 0.55
+    },
+    {
+     "limiar": 0.2,
+     "DIR": 1.0,
+     "FPIR": 0.25
+    },
+    {
+     "limiar": 0.25,
+     "DIR": 1.0,
+     "FPIR": 0.11
+    },
+    {
+     "limiar": 0.3,
+     "DIR": 0.8,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.35,
+     "DIR": 0.8,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.4,
+     "DIR": 0.8,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.45,
+     "DIR": 0.8,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.5,
+     "DIR": 0.6,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.55,
+     "DIR": 0.4,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.6,
+     "DIR": 0.4,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.65,
+     "DIR": 0.1,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.7,
+     "DIR": 0.1,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.75,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.8,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.85,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.9,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.95,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    }
+   ],
+   "reconhecer_por_rosto_ms": {
+    "mediana": 253.31399536132812,
+    "p95": 254.01100158691406
+   },
+   "requisicao_ms": {
+    "mediana": 516.8990840029437,
+    "p95": 528.8062090112362
+   },
+   "N": 10,
+   "memoria_kb": {
+    "interna_livre": 119,
+    "psram_livre": 5611,
+    "psram_maior_bloco": 5376
+   },
+   "tempo_decorrido_s": 68
+  },
+  {
+   "sondas_genuinas": 25,
+   "sondas_impostoras": 100,
+   "taxa_deteccao_rosto": 1.0,
+   "rank1_conjunto_fechado": 1.0,
+   "no_limiar_0_50": {
+    "limiar": 0.5,
+    "DIR": 0.64,
+    "FPIR": 0.0
+   },
+   "melhor_com_FPIR_le_1pct": {
+    "limiar": 0.35,
+    "DIR": 0.88,
+    "FPIR": 0.0
+   },
+   "melhor_com_FPIR_le_5pct": {
+    "limiar": 0.3,
+    "DIR": 0.92,
+    "FPIR": 0.03
+   },
+   "curva": [
+    {
+     "limiar": 0.0,
+     "DIR": 1.0,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.05,
+     "DIR": 1.0,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.1,
+     "DIR": 1.0,
+     "FPIR": 0.99
+    },
+    {
+     "limiar": 0.15,
+     "DIR": 1.0,
+     "FPIR": 0.88
+    },
+    {
+     "limiar": 0.2,
+     "DIR": 1.0,
+     "FPIR": 0.54
+    },
+    {
+     "limiar": 0.25,
+     "DIR": 1.0,
+     "FPIR": 0.23
+    },
+    {
+     "limiar": 0.3,
+     "DIR": 0.92,
+     "FPIR": 0.03
+    },
+    {
+     "limiar": 0.35,
+     "DIR": 0.88,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.4,
+     "DIR": 0.84,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.45,
+     "DIR": 0.76,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.5,
+     "DIR": 0.64,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.55,
+     "DIR": 0.44,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.6,
+     "DIR": 0.36,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.65,
+     "DIR": 0.16,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.7,
+     "DIR": 0.16,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.75,
+     "DIR": 0.04,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.8,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.85,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.9,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.95,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    }
+   ],
+   "reconhecer_por_rosto_ms": {
+    "mediana": 253.83999633789062,
+    "p95": 254.66000366210938
+   },
+   "requisicao_ms": {
+    "mediana": 523.1529580196366,
+    "p95": 551.3118749950081
+   },
+   "N": 25,
+   "memoria_kb": {
+    "interna_livre": 95,
+    "psram_livre": 4670,
+    "psram_maior_bloco": 4352
+   },
+   "tempo_decorrido_s": 153
+  },
+  {
+   "sondas_genuinas": 50,
+   "sondas_impostoras": 100,
+   "taxa_deteccao_rosto": 0.9933333333333333,
+   "rank1_conjunto_fechado": 0.98,
+   "no_limiar_0_50": {
+    "limiar": 0.5,
+    "DIR": 0.76,
+    "FPIR": 0.0
+   },
+   "melhor_com_FPIR_le_1pct": {
+    "limiar": 0.35,
+    "DIR": 0.92,
+    "FPIR": 0.0
+   },
+   "melhor_com_FPIR_le_5pct": {
+    "limiar": 0.35,
+    "DIR": 0.92,
+    "FPIR": 0.0
+   },
+   "curva": [
+    {
+     "limiar": 0.0,
+     "DIR": 0.98,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.05,
+     "DIR": 0.98,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.1,
+     "DIR": 0.98,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.15,
+     "DIR": 0.98,
+     "FPIR": 0.98
+    },
+    {
+     "limiar": 0.2,
+     "DIR": 0.98,
+     "FPIR": 0.76
+    },
+    {
+     "limiar": 0.25,
+     "DIR": 0.98,
+     "FPIR": 0.37
+    },
+    {
+     "limiar": 0.3,
+     "DIR": 0.94,
+     "FPIR": 0.09
+    },
+    {
+     "limiar": 0.35,
+     "DIR": 0.92,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.4,
+     "DIR": 0.9,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.45,
+     "DIR": 0.84,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.5,
+     "DIR": 0.76,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.55,
+     "DIR": 0.58,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.6,
+     "DIR": 0.52,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.65,
+     "DIR": 0.32,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.7,
+     "DIR": 0.2,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.75,
+     "DIR": 0.08,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.8,
+     "DIR": 0.04,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.85,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.9,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.95,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    }
+   ],
+   "reconhecer_por_rosto_ms": {
+    "mediana": 254.3719940185547,
+    "p95": 255.14199829101562
+   },
+   "requisicao_ms": {
+    "mediana": 522.2755420254543,
+    "p95": 764.199416997144
+   },
+   "N": 50,
+   "memoria_kb": {
+    "interna_livre": 93,
+    "psram_livre": 4620,
+    "psram_maior_bloco": 4352
+   },
+   "tempo_decorrido_s": 269
+  },
+  {
+   "sondas_genuinas": 100,
+   "sondas_impostoras": 100,
+   "taxa_deteccao_rosto": 0.99,
+   "rank1_conjunto_fechado": 0.98,
+   "no_limiar_0_50": {
+    "limiar": 0.5,
+    "DIR": 0.82,
+    "FPIR": 0.0
+   },
+   "melhor_com_FPIR_le_1pct": {
+    "limiar": 0.35,
+    "DIR": 0.95,
+    "FPIR": 0.0
+   },
+   "melhor_com_FPIR_le_5pct": {
+    "limiar": 0.35,
+    "DIR": 0.95,
+    "FPIR": 0.0
+   },
+   "curva": [
+    {
+     "limiar": 0.0,
+     "DIR": 0.98,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.05,
+     "DIR": 0.98,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.1,
+     "DIR": 0.98,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.15,
+     "DIR": 0.98,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.2,
+     "DIR": 0.98,
+     "FPIR": 0.89
+    },
+    {
+     "limiar": 0.25,
+     "DIR": 0.98,
+     "FPIR": 0.51
+    },
+    {
+     "limiar": 0.3,
+     "DIR": 0.96,
+     "FPIR": 0.12
+    },
+    {
+     "limiar": 0.35,
+     "DIR": 0.95,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.4,
+     "DIR": 0.93,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.45,
+     "DIR": 0.88,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.5,
+     "DIR": 0.82,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.55,
+     "DIR": 0.6,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.6,
+     "DIR": 0.5,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.65,
+     "DIR": 0.28,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.7,
+     "DIR": 0.16,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.75,
+     "DIR": 0.06,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.8,
+     "DIR": 0.03,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.85,
+     "DIR": 0.01,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.9,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.95,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    }
+   ],
+   "reconhecer_por_rosto_ms": {
+    "mediana": 255.72000122070312,
+    "p95": 256.5379943847656
+   },
+   "requisicao_ms": {
+    "mediana": 523.2312910084147,
+    "p95": 601.2522499950137
+   },
+   "N": 100,
+   "memoria_kb": {
+    "interna_livre": 89,
+    "psram_livre": 4519,
+    "psram_maior_bloco": 4352
+   },
+   "tempo_decorrido_s": 435
+  },
+  {
+   "sondas_genuinas": 100,
+   "sondas_impostoras": 100,
+   "taxa_deteccao_rosto": 1.0,
+   "rank1_conjunto_fechado": 0.96,
+   "no_limiar_0_50": {
+    "limiar": 0.5,
+    "DIR": 0.83,
+    "FPIR": 0.0
+   },
+   "melhor_com_FPIR_le_1pct": {
+    "limiar": 0.35,
+    "DIR": 0.94,
+    "FPIR": 0.01
+   },
+   "melhor_com_FPIR_le_5pct": {
+    "limiar": 0.35,
+    "DIR": 0.94,
+    "FPIR": 0.01
+   },
+   "curva": [
+    {
+     "limiar": 0.0,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.05,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.1,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.15,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.2,
+     "DIR": 0.96,
+     "FPIR": 0.97
+    },
+    {
+     "limiar": 0.25,
+     "DIR": 0.96,
+     "FPIR": 0.78
+    },
+    {
+     "limiar": 0.3,
+     "DIR": 0.95,
+     "FPIR": 0.26
+    },
+    {
+     "limiar": 0.35,
+     "DIR": 0.94,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.4,
+     "DIR": 0.93,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.45,
+     "DIR": 0.89,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.5,
+     "DIR": 0.83,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.55,
+     "DIR": 0.64,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.6,
+     "DIR": 0.53,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.65,
+     "DIR": 0.29,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.7,
+     "DIR": 0.16,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.75,
+     "DIR": 0.07,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.8,
+     "DIR": 0.02,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.85,
+     "DIR": 0.01,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.9,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.95,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    }
+   ],
+   "reconhecer_por_rosto_ms": {
+    "mediana": 258.3710021972656,
+    "p95": 259.0450134277344
+   },
+   "requisicao_ms": {
+    "mediana": 526.632791996235,
+    "p95": 802.0250419795047
+   },
+   "N": 200,
+   "memoria_kb": {
+    "interna_livre": 81,
+    "psram_livre": 4319,
+    "psram_maior_bloco": 4224
+   },
+   "tempo_decorrido_s": 674
+  },
+  {
+   "sondas_genuinas": 100,
+   "sondas_impostoras": 100,
+   "taxa_deteccao_rosto": 0.99,
+   "rank1_conjunto_fechado": 0.96,
+   "no_limiar_0_50": {
+    "limiar": 0.5,
+    "DIR": 0.79,
+    "FPIR": 0.0
+   },
+   "melhor_com_FPIR_le_1pct": {
+    "limiar": 0.4,
+    "DIR": 0.89,
+    "FPIR": 0.0
+   },
+   "melhor_com_FPIR_le_5pct": {
+    "limiar": 0.35,
+    "DIR": 0.93,
+    "FPIR": 0.05
+   },
+   "curva": [
+    {
+     "limiar": 0.0,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.05,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.1,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.15,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.2,
+     "DIR": 0.96,
+     "FPIR": 0.99
+    },
+    {
+     "limiar": 0.25,
+     "DIR": 0.96,
+     "FPIR": 0.86
+    },
+    {
+     "limiar": 0.3,
+     "DIR": 0.94,
+     "FPIR": 0.42
+    },
+    {
+     "limiar": 0.35,
+     "DIR": 0.93,
+     "FPIR": 0.05
+    },
+    {
+     "limiar": 0.4,
+     "DIR": 0.89,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.45,
+     "DIR": 0.82,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.5,
+     "DIR": 0.79,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.55,
+     "DIR": 0.64,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.6,
+     "DIR": 0.47,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.65,
+     "DIR": 0.31,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.7,
+     "DIR": 0.16,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.75,
+     "DIR": 0.08,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.8,
+     "DIR": 0.03,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.85,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.9,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.95,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    }
+   ],
+   "reconhecer_por_rosto_ms": {
+    "mediana": 260.8949890136719,
+    "p95": 261.4830017089844
+   },
+   "requisicao_ms": {
+    "mediana": 528.6048749985639,
+    "p95": 588.830541993957
+   },
+   "N": 300,
+   "memoria_kb": {
+    "interna_livre": 73,
+    "psram_livre": 4119,
+    "psram_maior_bloco": 4032
+   },
+   "tempo_decorrido_s": 917
+  },
+  {
+   "sondas_genuinas": 100,
+   "sondas_impostoras": 100,
+   "taxa_deteccao_rosto": 1.0,
+   "rank1_conjunto_fechado": 0.96,
+   "no_limiar_0_50": {
+    "limiar": 0.5,
+    "DIR": 0.79,
+    "FPIR": 0.01
+   },
+   "melhor_com_FPIR_le_1pct": {
+    "limiar": 0.4,
+    "DIR": 0.9,
+    "FPIR": 0.01
+   },
+   "melhor_com_FPIR_le_5pct": {
+    "limiar": 0.4,
+    "DIR": 0.9,
+    "FPIR": 0.01
+   },
+   "curva": [
+    {
+     "limiar": 0.0,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.05,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.1,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.15,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.2,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.25,
+     "DIR": 0.96,
+     "FPIR": 0.89
+    },
+    {
+     "limiar": 0.3,
+     "DIR": 0.95,
+     "FPIR": 0.48
+    },
+    {
+     "limiar": 0.35,
+     "DIR": 0.92,
+     "FPIR": 0.08
+    },
+    {
+     "limiar": 0.4,
+     "DIR": 0.9,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.45,
+     "DIR": 0.86,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.5,
+     "DIR": 0.79,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.55,
+     "DIR": 0.61,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.6,
+     "DIR": 0.39,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.65,
+     "DIR": 0.24,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.7,
+     "DIR": 0.11,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.75,
+     "DIR": 0.06,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.8,
+     "DIR": 0.01,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.85,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.9,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.95,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    }
+   ],
+   "reconhecer_por_rosto_ms": {
+    "mediana": 263.2139892578125,
+    "p95": 264.0270080566406
+   },
+   "requisicao_ms": {
+    "mediana": 533.8645419979002,
+    "p95": 625.918959005503
+   },
+   "N": 400,
+   "memoria_kb": {
+    "interna_livre": 65,
+    "psram_livre": 3918,
+    "psram_maior_bloco": 3840
+   },
+   "tempo_decorrido_s": 1156
+  },
+  {
+   "sondas_genuinas": 100,
+   "sondas_impostoras": 100,
+   "taxa_deteccao_rosto": 0.995,
+   "rank1_conjunto_fechado": 0.95,
+   "no_limiar_0_50": {
+    "limiar": 0.5,
+    "DIR": 0.83,
+    "FPIR": 0.01
+   },
+   "melhor_com_FPIR_le_1pct": {
+    "limiar": 0.4,
+    "DIR": 0.93,
+    "FPIR": 0.01
+   },
+   "melhor_com_FPIR_le_5pct": {
+    "limiar": 0.4,
+    "DIR": 0.93,
+    "FPIR": 0.01
+   },
+   "curva": [
+    {
+     "limiar": 0.0,
+     "DIR": 0.95,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.05,
+     "DIR": 0.95,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.1,
+     "DIR": 0.95,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.15,
+     "DIR": 0.95,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.2,
+     "DIR": 0.95,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.25,
+     "DIR": 0.95,
+     "FPIR": 0.94
+    },
+    {
+     "limiar": 0.3,
+     "DIR": 0.94,
+     "FPIR": 0.58
+    },
+    {
+     "limiar": 0.35,
+     "DIR": 0.94,
+     "FPIR": 0.11
+    },
+    {
+     "limiar": 0.4,
+     "DIR": 0.93,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.45,
+     "DIR": 0.9,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.5,
+     "DIR": 0.83,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.55,
+     "DIR": 0.64,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.6,
+     "DIR": 0.51,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.65,
+     "DIR": 0.36,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.7,
+     "DIR": 0.22,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.75,
+     "DIR": 0.1,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.8,
+     "DIR": 0.04,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.85,
+     "DIR": 0.02,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.9,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.95,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    }
+   ],
+   "reconhecer_por_rosto_ms": {
+    "mediana": 265.7330017089844,
+    "p95": 266.4490051269531
+   },
+   "requisicao_ms": {
+    "mediana": 532.1497500117403,
+    "p95": 576.5429169987328
+   },
+   "N": 500,
+   "memoria_kb": {
+    "interna_livre": 58,
+    "psram_livre": 3718,
+    "psram_maior_bloco": 3648
+   },
+   "tempo_decorrido_s": 1393
+  },
+  {
+   "sondas_genuinas": 100,
+   "sondas_impostoras": 100,
+   "taxa_deteccao_rosto": 0.99,
+   "rank1_conjunto_fechado": 0.96,
+   "no_limiar_0_50": {
+    "limiar": 0.5,
+    "DIR": 0.79,
+    "FPIR": 0.01
+   },
+   "melhor_com_FPIR_le_1pct": {
+    "limiar": 0.45,
+    "DIR": 0.86,
+    "FPIR": 0.01
+   },
+   "melhor_com_FPIR_le_5pct": {
+    "limiar": 0.4,
+    "DIR": 0.93,
+    "FPIR": 0.03
+   },
+   "curva": [
+    {
+     "limiar": 0.0,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.05,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.1,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.15,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.2,
+     "DIR": 0.96,
+     "FPIR": 1.0
+    },
+    {
+     "limiar": 0.25,
+     "DIR": 0.96,
+     "FPIR": 0.95
+    },
+    {
+     "limiar": 0.3,
+     "DIR": 0.95,
+     "FPIR": 0.64
+    },
+    {
+     "limiar": 0.35,
+     "DIR": 0.94,
+     "FPIR": 0.16
+    },
+    {
+     "limiar": 0.4,
+     "DIR": 0.93,
+     "FPIR": 0.03
+    },
+    {
+     "limiar": 0.45,
+     "DIR": 0.86,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.5,
+     "DIR": 0.79,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.55,
+     "DIR": 0.67,
+     "FPIR": 0.01
+    },
+    {
+     "limiar": 0.6,
+     "DIR": 0.53,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.65,
+     "DIR": 0.37,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.7,
+     "DIR": 0.21,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.75,
+     "DIR": 0.07,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.8,
+     "DIR": 0.02,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.85,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.9,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    },
+    {
+     "limiar": 0.95,
+     "DIR": 0.0,
+     "FPIR": 0.0
+    }
+   ],
+   "reconhecer_por_rosto_ms": {
+    "mediana": 268.4620056152344,
+    "p95": 269.2760009765625
+   },
+   "requisicao_ms": {
+    "mediana": 534.8226249916479,
+    "p95": 565.0783329911064
+   },
+   "N": 600,
+   "memoria_kb": {
+    "interna_livre": 51,
+    "psram_livre": 3517,
+    "psram_maior_bloco": 3456
+   },
+   "tempo_decorrido_s": 1636
+  }
+ ]
+}

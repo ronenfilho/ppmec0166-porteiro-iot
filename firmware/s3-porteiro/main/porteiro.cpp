@@ -2,6 +2,7 @@
 
 #include "dl_image_jpeg.hpp"
 #include "dl_recognition_database.hpp"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -191,6 +192,13 @@ esp_err_t cadastrar(const uint8_t *jpeg, size_t len, const std::string &nome, Ca
     if (!img.data) {
         erro = "imagem invalida";
         return ESP_ERR_INVALID_ARG;
+    }
+    if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < CONFIG_PORTEIRO_RESERVA_PSRAM_KB * 1024 ||
+        heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < CONFIG_PORTEIRO_RESERVA_INTERNA_KB * 1024) {
+        // DataBase::enroll_feat (esp-dl 3.3.13) não verifica o malloc do embedding: sem esta guarda, a placa travaria.
+        heap_caps_free(img.data);
+        erro = "base cheia: memoria insuficiente para novos cadastros";
+        return ESP_ERR_NO_MEM;
     }
     auto rostos = s_face_detect->run(img);
     if (rostos.size() != 1) {

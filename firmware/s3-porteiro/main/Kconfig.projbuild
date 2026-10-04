@@ -13,6 +13,21 @@ menu "Porteiro"
         help
             Fotos acima disso sao recusadas com 413. A pagina reduz para 640 px no maior lado (~40-120 KB).
 
+    config PORTEIRO_RESERVA_PSRAM_KB
+        int "reserva minima de PSRAM para aceitar novo cadastro (KB)"
+        default 1536
+        help
+            Cada cadastro ocupa ~2 KB de PSRAM. Abaixo desta reserva (maior bloco livre), novos cadastros sao
+            recusados (HTTP 507), garantindo memoria para a imagem (~900 KB a 640x480) e a inferencia das consultas.
+            Necessario porque DataBase::enroll_feat (esp-dl 3.3.13) nao verifica falha de alocacao.
+
+    config PORTEIRO_RESERVA_INTERNA_KB
+        int "reserva minima de RAM interna para aceitar novo cadastro (KB)"
+        default 40
+        help
+            Protege a pilha Wi-Fi/lwIP, que depende de RAM interna. Abaixo desta reserva, novos cadastros sao
+            recusados (HTTP 507).
+
     config PORTEIRO_RUN_BENCHMARK
         bool "rodar o benchmark do marco 2 no boot"
         default n

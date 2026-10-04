@@ -221,6 +221,9 @@ esp_err_t post_cadastro(httpd_req_t *req)
     std::string erro;
     esp_err_t ret = porteiro::cadastrar(jpeg, len, nome, c, erro);
     heap_caps_free(jpeg);
+    if (ret == ESP_ERR_NO_MEM) {
+        return erro_json(req, "507 Insufficient Storage", erro.c_str());
+    }
     if (ret != ESP_OK) {
         return erro_json(req, "422 Unprocessable Entity", erro.c_str());
     }

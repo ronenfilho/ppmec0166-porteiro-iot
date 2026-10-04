@@ -154,6 +154,7 @@ def main():
     ap.add_argument("--coco", type=int, default=200, help="imagens COCO com pessoas")
     ap.add_argument("--coco-vazias", type=int, default=30, help="imagens COCO sem pessoas (falsos positivos)")
     ap.add_argument("--semente", type=int, default=2026)
+    ap.add_argument("--sufixo", default="", help="sufixo dos arquivos de resultado (ex: _4mb)")
     a = ap.parse_args()
     s3 = Porteiro(a.base)
     print("status:", s3.status())
@@ -177,8 +178,8 @@ def main():
             print(f"  {i}/{len(itens)} ({time.time() - t_ini:.0f} s)")
 
     resumo = resumir(linhas)
-    salvar_json("contagem_bruto.json", linhas)
-    p = salvar_json("contagem_resumo.json", resumo)
+    salvar_json(f"contagem_bruto{a.sufixo}.json", linhas)
+    p = salvar_json(f"contagem_resumo{a.sufixo}.json", resumo)
     print(json.dumps(resumo, ensure_ascii=False, indent=1))
     print("resumo em", p)
 

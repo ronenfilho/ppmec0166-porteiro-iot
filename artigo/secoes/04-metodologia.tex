@@ -1,0 +1,73 @@
+% 04-metodologia -- Metodologia Experimental
+% Protocolos: firmware/s3-porteiro/main/benchmark.cpp, tools/teste_api.py, tools/avaliacao/*.py.
+
+\section{Metodologia Experimental}\label{sec:metodologia}
+
+A avaliação foi feita em três níveis: desempenho embarcado isolado, sistema pela rede e qualidade
+de reconhecimento e contagem com bases públicas. Nenhuma biometria de voluntários entra nos
+resultados quantitativos com bases públicas.
+
+\textbf{Benchmarks embarcados.} Um firmware de \emph{benchmark}, ativado por configuração, executa
+cada etapa (decodificação, detecção de pessoas, detecção facial, reconhecimento e a consulta
+combinada) uma vez para aquecimento, que inclui a carga preguiçosa dos modelos, e depois
+$N=10$ vezes, registrando mínimo, mediana, p95 e máximo com o temporizador de alta resolução do
+ESP-IDF. Em cada fase registram-se a memória interna livre, a PSRAM livre e o maior bloco
+contíguo de PSRAM. As imagens de teste são JPEGs embutidos de 300$\times$300 (rostos) e
+640$\times$480 (cena de rua). O mesmo protocolo compara as configurações com e sem XIP da PSRAM.
+
+\textbf{Sistema pela rede.} Um script de teste exercita a API a partir de um computador na mesma
+LAN Wi-Fi de 2,4~GHz, cobrindo status, autenticação, validação de entrada (token ausente, corpo
+acima do teto, corpo não JPEG), cadastro, consulta com limiar por requisição e exclusão,
+incluindo o caso que valida o contorno do identificador. A latência é medida em 10 repetições,
+separando o tempo de inferência informado pelo S3 do tempo total da requisição visto pelo
+cliente. No celular, mede-se o tempo do toque até o resultado na tela, que inclui a redução no
+navegador e a rede.
+
+\textbf{Bases e preparo.} Usam-se o LFW~\cite{huang2007lfw} (5.749 identidades, 13.233 fotos)
+para reconhecimento e capacidade, o Penn-Fudan~\cite{wang2007pennfudan} (170 imagens, 423
+pedestres) e uma amostra do COCO val2017~\cite{lin2014coco} para contagem. Do COCO sorteiam-se,
+com semente 2026, 200 imagens com pessoas e 30 sem pessoas, excluídas as imagens com anotação
+de multidão (\emph{crowd}), cuja contagem é indefinida. Toda imagem recebe o mesmo preparo da
+página do celular (orientação EXIF, maior lado $\le$640~px, JPEG com qualidade 85) e é enviada a
+\texttt{POST /api/consulta} do porteiro real; as caixas de referência são reescaladas pelo mesmo
+fator.
+
+\textbf{Identificação em conjunto aberto.} O cenário do porteiro inclui pessoas não cadastradas,
+por isso o protocolo segue a identificação em conjunto aberto~\cite{grother2019frvt,sis:iso19795}.
+A galeria recebe 1 foto de cada identidade do LFW com ao menos 2 fotos, em ordem aleatória fixa
+(semente 2026), e cresce até a \emph{flash} recusar novos cadastros; o pior caso de 1 foto por
+identidade é intencional. Em pontos de medição com $N\in\{10, 25, 50, 100, 200, 300, 400\}$
+cadastros, consultam-se até 100 sondas genuínas $\mathcal{P}_G$ (outra foto de identidades
+cadastradas) e um conjunto fixo de 100 sondas impostoras $\mathcal{P}_N$ (identidades com uma
+única foto, nunca cadastradas). Em fotos com mais de um rosto, considera-se o mais próximo do
+centro, onde o LFW posiciona a identidade. Sendo $i^{*}(p)$ e $s^{*}(p)$ o identificador e a
+similaridade do mais próximo (Eq.~\ref{eq:cosseno}) e $\mathrm{id}(p)$ a identidade verdadeira,
+\begin{align}
+  \mathrm{DIR}(t)  &= \frac{\bigl|\{p\in\mathcal{P}_G : i^{*}(p)=\mathrm{id}(p),\; s^{*}(p)\ge t\}\bigr|}{|\mathcal{P}_G|}, \label{eq:dir}\\
+  \mathrm{FPIR}(t) &= \frac{\bigl|\{p\in\mathcal{P}_N : s^{*}(p)\ge t\}\bigr|}{|\mathcal{P}_N|}. \label{eq:fpir}
+\end{align}
+DIR é a taxa de identificação correta acima do limiar e FPIR, a taxa de falso aceite de
+impostores; sondas sem rosto detectado contam como falha em ambos os numeradores. O rank-1 é
+$\mathrm{DIR}$ sem limiar (conjunto fechado). Como o porteiro devolve $s^{*}$ mesmo abaixo do
+limiar, $t$ é varrido de 0 a 0,95 em passos de 0,05 sem novas consultas. Em cada ponto
+registram-se também o tempo de reconhecimento por rosto e o da requisição completa, para medir
+o custo da busca 1:N com $N$. A bateria foi executada duas vezes com a mesma semente: com a partição
+de 1~MB (até a \emph{flash} recusar, $N=479$) e com a de 4~MB (pontos adicionais
+$N \in \{500, 600, 800, 1000, 1200\}$, até a guarda de memória recusar). Um terceiro protocolo mede a
+robustez: uma galeria de 100 identidades cadastradas sem degradação é consultada com sondas
+genuínas e impostoras submetidas a 15 degradações sintéticas de captura (brilho, contraste,
+desfoque gaussiano, compressão JPEG, ruído, resolução de 80--160~px, rotação de 15 e 30 graus e
+oclusão dos olhos ou da boca e do nariz).
+
+\textbf{Contagem.} As previsões, em ordem decrescente de \emph{score}, são casadas de forma
+gulosa com as caixas de referência quando a IoU é $\ge 0{,}5$, cada referência casada no máximo
+uma vez. Daí saem precisão, \emph{recall} e F1; o erro de contagem por imagem,
+$e=\hat{c}-c$ (previstas menos reais), dá o erro absoluto médio (MAE), o viés (média de $e$) e
+as frações de acerto exato ($e=0$) e $\pm1$ ($|e|\le1$). O \emph{recall} é estratificado pela
+altura da pessoa na imagem enviada (${<}50$, 50--100, 100--200 e ${\ge}200$~px), e o COCO é
+reportado também restrito a pessoas com altura ${\ge}50$~px. As imagens sem pessoas medem falsos
+positivos.
+
+\textbf{Preservação da base.} A bateria de reconhecimento apaga a base. Antes dela, a partição
+de cadastros foi copiada da \emph{flash} com \texttt{esptool read\_flash} e mantida apenas no
+computador do autor; ao final, foi regravada e a API confirmou a restauração dos cadastros.

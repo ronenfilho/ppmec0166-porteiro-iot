@@ -3,7 +3,9 @@
 
 Protocolo (identificação em conjunto aberto, o cenário real do porteiro):
   - Galeria: identidades do LFW com >= 2 fotos. Cadastra-se a 1ª foto de cada uma, em ordem aleatória fixa,
-    crescendo a base até --max-cadastros ou até a flash recusar (capacidade real medida).
+    crescendo a base até --max-cadastros ou até o porteiro recusar (flash cheia ou reserva de PSRAM atingida).
+    Esgotadas as 1.680 identidades com >= 2 fotos, a base é completada com identidades de foto única (que não
+    servem de sonda genuína nem coincidem com as impostoras), só para medir capacidade e escala da busca.
   - Sondas genuínas: 2ª foto de identidades já cadastradas (amostra de até --sondas por ponto de medição).
   - Sondas impostoras: fotos de identidades com 1 única foto no LFW (nunca cadastradas), conjunto fixo.
   - Em cada ponto de medição (N cadastros), todas as sondas vão para POST /api/consulta. O porteiro devolve o
@@ -25,7 +27,7 @@ import time
 
 from comum import DADOS, Porteiro, mediana, p95, preparar_jpeg, salvar_json
 
-PONTOS = [10, 25, 50, 100, 200, 300, 400, 500, 600, 800, 1000]
+PONTOS = [10, 25, 50, 100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2500]
 LIMIARES = [round(0.05 * i, 2) for i in range(0, 20)]
 
 
@@ -104,6 +106,7 @@ def main():
     ap.add_argument("--max-cadastros", type=int, default=1000)
     ap.add_argument("--sondas", type=int, default=100, help="sondas genuínas e impostoras por ponto")
     ap.add_argument("--semente", type=int, default=2026)
+    ap.add_argument("--sufixo", default="", help="sufixo dos arquivos de resultado (ex: _4mb)")
     a = ap.parse_args()
     if not a.limpar_base:
         sys.exit("Este teste APAGA a base de rostos do porteiro. Rode de novo com --limpar-base para confirmar.")
@@ -115,13 +118,17 @@ def main():
     unicas = [n for n, f in pessoas.items() if len(f) == 1]
     rnd.shuffle(galeria)
     impostoras = [(n, pessoas[n][0]) for n in rnd.sample(unicas, a.sondas)]
+    nomes_imp = {n for n, _ in impostoras}
+    complemento = [n for n in unicas if n not in nomes_imp]
+    rnd.shuffle(complemento)
+    com_sonda = set(galeria)
     print(f"LFW: {len(pessoas)} identidades, {len(galeria)} com >= 2 fotos, {len(unicas)} com 1 foto")
 
     assert s3.excluir_todos() == 204, "falha ao limpar a base"
     id2nome, cadastrados, recusas, pontos = {}, [], [], []
-    limite_flash = None
+    limite_flash, limite_memoria = None, None
     t_ini = time.time()
-    for nome in galeria:
+    for nome in galeria + complemento:
         if len(cadastrados) >= a.max_cadastros:
             break
         jpeg, _, _ = preparar_jpeg(pessoas[nome][0])
@@ -133,13 +140,18 @@ def main():
             limite_flash = len(cadastrados)
             print(f"  flash cheia após {limite_flash} cadastros: {j}")
             break
+        elif st == 507:
+            limite_memoria = len(cadastrados)
+            print(f"  reserva de PSRAM atingida após {limite_memoria} cadastros: {j}")
+            break
         else:
             recusas.append({"nome": nome, "status": st, "erro": (j or {}).get("erro")})
             continue
         n = len(cadastrados)
         if n in PONTOS:
             st_status = s3.status()
-            gen = [(x, pessoas[x][1]) for x in rnd.sample(cadastrados, min(a.sondas, n))]
+            elegiveis = [x for x in cadastrados if x in com_sonda]
+            gen = [(x, pessoas[x][1]) for x in rnd.sample(elegiveis, min(a.sondas, len(elegiveis)))]
             linhas = medir(s3, gen, impostoras, id2nome)
             m = metricas(linhas)
             m.update({"N": n, "memoria_kb": st_status["memoria_kb"], "tempo_decorrido_s": round(time.time() - t_ini)})
@@ -153,12 +165,13 @@ def main():
         "protocolo": "LFW, identificação em conjunto aberto; 1 foto por identidade na galeria",
         "cadastros_feitos": len(cadastrados),
         "limite_flash_atingido_em": limite_flash,
+        "limite_memoria_atingido_em": limite_memoria,
         "recusas_cadastro": len(recusas),
         "recusas_por_motivo": {m: sum(1 for r in recusas if r["erro"] == m) for m in {r["erro"] for r in recusas}},
         "pontos": [p["resumo"] for p in pontos],
     }
-    salvar_json("reconhecimento_bruto.json", {"pontos": pontos, "recusas": recusas})
-    p = salvar_json("reconhecimento_resumo.json", resumo)
+    salvar_json(f"reconhecimento_bruto{a.sufixo}.json", {"pontos": pontos, "recusas": recusas})
+    p = salvar_json(f"reconhecimento_resumo{a.sufixo}.json", resumo)
     s3.excluir_todos()
     print(json.dumps({k: v for k, v in resumo.items() if k != "pontos"}, ensure_ascii=False, indent=1))
     print("resumo em", p, "— base do porteiro limpa ao final")

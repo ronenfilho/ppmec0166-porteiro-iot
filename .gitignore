@@ -37,3 +37,6 @@ CLAUDE.md
 # Bases públicas da avaliação (baixadas por tools/avaliacao/baixar_dados.sh; não versionar)
 dados/
 .venv/
+
+# Python
+__pycache__/

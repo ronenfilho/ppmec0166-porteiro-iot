@@ -1,0 +1,150 @@
+{
+ "galeria": 100,
+ "impostoras": 100,
+ "degradacoes": {
+  "original": {
+   "deteccao_genuinas": 0.98,
+   "deteccao_impostoras": 1.0,
+   "rank1": 0.98,
+   "DIR@0.40": 0.93,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.82,
+   "FPIR@0.50": 0.0
+  },
+  "luz_40pct": {
+   "deteccao_genuinas": 0.97,
+   "deteccao_impostoras": 0.99,
+   "rank1": 0.97,
+   "DIR@0.40": 0.89,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.64,
+   "FPIR@0.50": 0.0
+  },
+  "luz_20pct": {
+   "deteccao_genuinas": 0.96,
+   "deteccao_impostoras": 0.97,
+   "rank1": 0.9,
+   "DIR@0.40": 0.75,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.5,
+   "FPIR@0.50": 0.0
+  },
+  "contraste_50pct": {
+   "deteccao_genuinas": 0.99,
+   "deteccao_impostoras": 0.99,
+   "rank1": 0.99,
+   "DIR@0.40": 0.93,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.76,
+   "FPIR@0.50": 0.0
+  },
+  "desfoque_r2": {
+   "deteccao_genuinas": 0.98,
+   "deteccao_impostoras": 1.0,
+   "rank1": 0.97,
+   "DIR@0.40": 0.83,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.52,
+   "FPIR@0.50": 0.0
+  },
+  "desfoque_r4": {
+   "deteccao_genuinas": 0.98,
+   "deteccao_impostoras": 0.99,
+   "rank1": 0.52,
+   "DIR@0.40": 0.08,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.01,
+   "FPIR@0.50": 0.0
+  },
+  "jpeg_q20": {
+   "deteccao_genuinas": 0.99,
+   "deteccao_impostoras": 1.0,
+   "rank1": 0.99,
+   "DIR@0.40": 0.91,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.69,
+   "FPIR@0.50": 0.0
+  },
+  "jpeg_q10": {
+   "deteccao_genuinas": 0.99,
+   "deteccao_impostoras": 1.0,
+   "rank1": 0.98,
+   "DIR@0.40": 0.82,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.56,
+   "FPIR@0.50": 0.0
+  },
+  "ruido_s15": {
+   "deteccao_genuinas": 0.99,
+   "deteccao_impostoras": 0.97,
+   "rank1": 0.99,
+   "DIR@0.40": 0.81,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.59,
+   "FPIR@0.50": 0.0
+  },
+  "lado_160px": {
+   "deteccao_genuinas": 0.99,
+   "deteccao_impostoras": 1.0,
+   "rank1": 0.99,
+   "DIR@0.40": 0.93,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.73,
+   "FPIR@0.50": 0.0
+  },
+  "lado_120px": {
+   "deteccao_genuinas": 0.99,
+   "deteccao_impostoras": 1.0,
+   "rank1": 0.98,
+   "DIR@0.40": 0.89,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.65,
+   "FPIR@0.50": 0.0
+  },
+  "lado_80px": {
+   "deteccao_genuinas": 0.99,
+   "deteccao_impostoras": 0.99,
+   "rank1": 0.94,
+   "DIR@0.40": 0.59,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.22,
+   "FPIR@0.50": 0.0
+  },
+  "rotacao_15": {
+   "deteccao_genuinas": 0.98,
+   "deteccao_impostoras": 0.99,
+   "rank1": 0.98,
+   "DIR@0.40": 0.92,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.76,
+   "FPIR@0.50": 0.0
+  },
+  "rotacao_30": {
+   "deteccao_genuinas": 0.84,
+   "deteccao_impostoras": 0.92,
+   "rank1": 0.82,
+   "DIR@0.40": 0.77,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.65,
+   "FPIR@0.50": 0.0
+  },
+  "oclusao_olhos": {
+   "deteccao_genuinas": 0.75,
+   "deteccao_impostoras": 0.73,
+   "rank1": 0.41,
+   "DIR@0.40": 0.12,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.05,
+   "FPIR@0.50": 0.0
+  },
+  "oclusao_boca_mascara": {
+   "deteccao_genuinas": 0.33,
+   "deteccao_impostoras": 0.26,
+   "rank1": 0.24,
+   "DIR@0.40": 0.14,
+   "FPIR@0.40": 0.0,
+   "DIR@0.50": 0.06,
+   "FPIR@0.50": 0.0
+  }
+ }
+}

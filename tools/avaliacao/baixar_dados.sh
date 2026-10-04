@@ -14,4 +14,8 @@ cd "$(dirname "$0")/../../dados"
 [ -f coco/instances_val2017.json ] || {
   mkdir -p coco && curl -fL -o coco/ann.zip http://images.cocodataset.org/annotations/annotations_trainval2017.zip &&
   unzip -q -j coco/ann.zip annotations/instances_val2017.json -d coco && rm coco/ann.zip; }
+# Mall dataset (Chen, Loy, Gong & Xiang, BMVC 2012): shopping, câmera fixa 640x480, 2.000 frames, cabeças anotadas
+# (ponto) e contagem por frame em mall_gt.mat. Uso em pesquisa, não comercial.
+[ -d mall ] || { curl -fL -o mall_dataset.zip https://personal.ie.cuhk.edu.hk/~ccloy/files/datasets/mall_dataset.zip &&
+  mkdir -p mall && unzip -q mall_dataset.zip -d mall && rm mall_dataset.zip; }
 echo "ok: $(ls)"
