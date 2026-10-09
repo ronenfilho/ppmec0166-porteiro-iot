@@ -78,6 +78,16 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 0.3.2
+  espressif/mdns:
+    component_hash: b5b30022c46302eab89c1d2e3b6fb5918a627563a7462f0ee284b22b9a934967
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.14.0
   espressif/pedestrian_detect:
     component_hash: 882a6986cb5e7e9bb8e87861fb42379a7eeb2f4a4a78104c6a78f42a6cb35fb4
     dependencies:
@@ -95,7 +105,8 @@ dependencies:
     version: 5.5.1
 direct_dependencies:
 - espressif/human_face_recognition
+- espressif/mdns
 - espressif/pedestrian_detect
-manifest_hash: 000cbf1f04c6ae7e47fdead2f3688c647b08d69b3e6cd409716a40e186bec4e9
+manifest_hash: eb1b5bb6f4800dbbdbf161ff454d77edc4b46d435c3fe1e44a2dce8e61e15570
 target: esp32s3
 version: 2.0.0

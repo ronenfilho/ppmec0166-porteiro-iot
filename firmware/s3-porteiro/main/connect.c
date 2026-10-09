@@ -331,7 +331,9 @@ esp_err_t wifi_connect_sta(const char *ssid, const char *pass, int timeout)
 }
 
 
-void wifi_connect_ap(const char *ssid, const char *pass)
+/* Configura e liga o AP no modo indicado: WIFI_MODE_AP (só AP) ou WIFI_MODE_APSTA (AP junto com a STA já
+ * conectada; o canal do AP acompanha o da STA). */
+static void configurar_ap(const char *ssid, const char *pass, wifi_mode_t modo)
 {
     if ((ssid == NULL) || (pass == NULL))
     {
@@ -367,7 +369,7 @@ void wifi_connect_ap(const char *ssid, const char *pass)
     wifi_config.ap.authmode = WIFI_AUTH_WPA_WPA2_PSK;
     wifi_config.ap.max_connection = 4;
 
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
+    ESP_ERROR_CHECK(esp_wifi_set_mode(modo));
 
     /*
      * ESP-IDF 6:
@@ -379,7 +381,24 @@ void wifi_connect_ap(const char *ssid, const char *pass)
             WIFI_IF_AP,
             &wifi_config));
 
-    ESP_ERROR_CHECK(esp_wifi_start());
+    esp_err_t err = esp_wifi_start(); /* já iniciado no modo APSTA: não é erro */
+    if ((err != ESP_OK) && (err != ESP_ERR_WIFI_CONN))
+    {
+        ESP_LOGW(TAG, "esp_wifi_start(): %s", esp_err_to_name(err));
+    }
+    ESP_LOGI(TAG, "AP '%s' ativo (%s)", ssid, (modo == WIFI_MODE_APSTA) ? "junto com a STA" : "somente AP");
+}
+
+
+void wifi_connect_ap(const char *ssid, const char *pass)
+{
+    configurar_ap(ssid, pass, WIFI_MODE_AP);
+}
+
+
+void wifi_add_ap(const char *ssid, const char *pass)
+{
+    configurar_ap(ssid, pass, WIFI_MODE_APSTA);
 }
 
 

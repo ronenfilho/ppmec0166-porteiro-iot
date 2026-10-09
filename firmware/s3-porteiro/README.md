@@ -13,6 +13,17 @@ O S3 conecta no Wi-Fi e serve:
 
 Resultados: [marco 1](../../docs/resultados/marco1.md) · [marco 2](../../docs/resultados/marco2.md) · [marco 3](../../docs/resultados/marco3.md).
 
+## Acesso pela rede
+
+- O S3 tenta a rede de `secrets.h` por 20 s.
+  - Se conectar, mantém **ao mesmo tempo** a própria rede `porteiro-iot` (modo AP+STA).
+  - Se não conectar, sobe só a `porteiro-iot`.
+- Endereços:
+  - na rede própria: `http://192.168.4.1`;
+  - na rede local: o IP mostrado na serial;
+  - nas duas: **`http://porteiro.local`** (mDNS; funciona no iOS e no macOS, e no Android depende da versão).
+- Para a demonstração, o `secrets.h` local usa a senha da rede própria `demo1234` (o WPA2 exige no mínimo 8 caracteres) e o token de cadastro `demo`. Troque fora da demo.
+
 ## Configuração
 
 1. Copie `main/secrets.h.example` para `main/secrets.h` (fica fora do git) e preencha:

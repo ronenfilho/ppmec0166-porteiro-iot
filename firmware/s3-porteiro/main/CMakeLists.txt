@@ -11,7 +11,8 @@ set(requires    human_face_recognition
                 esp_netif
                 nvs_flash
                 esp_http_server
-                json)
+                json
+                mdns)
 
 file(GLOB embed_files "${PROJECT_DIR}/faces/*.jpg")
 

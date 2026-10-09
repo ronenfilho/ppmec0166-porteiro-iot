@@ -16,6 +16,10 @@ esp_err_t wifi_connect_sta(const char *ssid,
 void wifi_connect_ap(const char *ssid,
                      const char *pass);
 
+/* Liga também o AP sem derrubar a STA conectada (modo APSTA). */
+void wifi_add_ap(const char *ssid,
+                 const char *pass);
+
 void wifi_disconnect(void);
 
 #ifdef __cplusplus

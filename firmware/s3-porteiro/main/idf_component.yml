@@ -3,4 +3,6 @@ dependencies:
   espressif/human_face_recognition:
     version: ==0.3.2
   espressif/pedestrian_detect:
-    version: '==0.3.2'
+    version: ==0.3.2
+  espressif/mdns:
+    version: '==1.14.0'
