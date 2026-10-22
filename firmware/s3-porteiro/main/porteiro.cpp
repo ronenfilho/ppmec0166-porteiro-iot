@@ -221,6 +221,30 @@ esp_err_t cadastrar(const uint8_t *jpeg, size_t len, const std::string &nome, Ca
     return ESP_OK;
 }
 
+esp_err_t extrair(const uint8_t *jpeg, size_t len, ExtracaoResultado &out)
+{
+    Lock lock;
+    int64_t t0 = esp_timer_get_time();
+    auto img = decodificar(jpeg, len);
+    if (!img.data) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    out.largura = img.width;
+    out.altura = img.height;
+    auto rostos = s_face_detect->run(img);
+    for (const auto &r : rostos) {
+        auto *feat = s_feat->run(img, r.keypoint);
+        const float *p = (const float *)feat->data;
+        out.rostos.push_back({caixa_de(r), std::vector<float>(p, p + feat->get_size())});
+    }
+    auto *saida = s_feat->get_raw_model()->get_output();
+    out.saida_dtype = (int)saida->dtype;
+    out.saida_expoente = (int)saida->exponent;
+    heap_caps_free(img.data);
+    out.tempo_ms = ms_desde(t0);
+    return ESP_OK;
+}
+
 std::vector<Cadastro> listar()
 {
     Lock lock;

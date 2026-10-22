@@ -3,6 +3,7 @@
 // reconhece rostos localmente (ESP-DL). Ver docs/arquitetura.md.
 
 #include "benchmark.hpp"
+#include "coleta_serial.hpp"
 #include "connect.h"
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -31,6 +32,7 @@ extern "C" void app_main(void)
     ESP_LOGI(TAG, "PSRAM: %u KB", (unsigned)(esp_psram_get_size() / 1024));
     init_nvs();
     ESP_ERROR_CHECK(porteiro::init());
+    coleta_serial_start(); // antes do Wi-Fi: a coleta pela USB não depende de rede
 
 #if CONFIG_PORTEIRO_RUN_BENCHMARK
     run_benchmark();

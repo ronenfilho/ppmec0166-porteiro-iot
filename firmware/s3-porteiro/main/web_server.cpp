@@ -233,6 +233,39 @@ esp_err_t post_cadastro(httpd_req_t *req)
     return enviar_json(req, j, "201 Created");
 }
 
+// POST /api/embedding  header X-Admin-Token  corpo: image/jpeg
+// Devolve o embedding de cada rosto (dado biométrico: exige o token). Usado na avaliação offline de compressão.
+esp_err_t post_embedding(httpd_req_t *req)
+{
+    if (!autorizado(req)) {
+        return erro_json(req, "401 Unauthorized", "token de administrador invalido");
+    }
+    size_t len;
+    uint8_t *jpeg = receber_jpeg(req, len);
+    if (!jpeg) {
+        return ESP_OK;
+    }
+    ExtracaoResultado r;
+    esp_err_t ret = porteiro::extrair(jpeg, len, r);
+    heap_caps_free(jpeg);
+    if (ret != ESP_OK) {
+        return erro_json(req, "422 Unprocessable Entity", "nao foi possivel decodificar o JPEG");
+    }
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "largura", r.largura);
+    cJSON_AddNumberToObject(j, "altura", r.altura);
+    cJSON_AddNumberToObject(j, "saida_dtype", r.saida_dtype);
+    cJSON_AddNumberToObject(j, "saida_expoente", r.saida_expoente);
+    cJSON_AddNumberToObject(j, "tempo_ms", r.tempo_ms);
+    cJSON *rostos = cJSON_AddArrayToObject(j, "rostos");
+    for (const auto &f : r.rostos) {
+        cJSON *rj = caixa_json(f.caixa);
+        cJSON_AddItemToObject(rj, "emb", cJSON_CreateFloatArray(f.emb.data(), f.emb.size()));
+        cJSON_AddItemToArray(rostos, rj);
+    }
+    return enviar_json(req, j);
+}
+
 // GET /api/cadastros
 esp_err_t get_cadastros(httpd_req_t *req)
 {
@@ -300,6 +333,7 @@ esp_err_t web_server_start()
         {.uri = "/", .method = HTTP_GET, .handler = get_index, .user_ctx = nullptr},
         {.uri = "/api/consulta", .method = HTTP_POST, .handler = post_consulta, .user_ctx = nullptr},
         {.uri = "/api/cadastro", .method = HTTP_POST, .handler = post_cadastro, .user_ctx = nullptr},
+        {.uri = "/api/embedding", .method = HTTP_POST, .handler = post_embedding, .user_ctx = nullptr},
         {.uri = "/api/cadastros", .method = HTTP_GET, .handler = get_cadastros, .user_ctx = nullptr},
         {.uri = "/api/cadastros", .method = HTTP_DELETE, .handler = delete_cadastros, .user_ctx = nullptr},
         {.uri = "/api/status", .method = HTTP_GET, .handler = get_status, .user_ctx = nullptr},

@@ -12,7 +12,9 @@ set(requires    human_face_recognition
                 nvs_flash
                 esp_http_server
                 json
-                mdns)
+                mdns
+                esp_driver_usb_serial_jtag
+                mbedtls)
 
 file(GLOB embed_files "${PROJECT_DIR}/faces/*.jpg")
 
