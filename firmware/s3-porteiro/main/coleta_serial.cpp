@@ -9,6 +9,10 @@
 //              base64 (float32 little-endian) e um campo "crc" (CRC32 de todos os base64 concatenados), para o
 //              PC descartar respostas corrompidas por log intercalado. Erro: "@ERR <mensagem>\n".
 // No primeiro comando válido, os logs são silenciados até o próximo boot (evita intercalar com as respostas).
+//
+// Bancada de compressão (bancada.cpp):
+//   PC -> S3:  "BEN?" + opcode (1 B) + uint32 LE (tamanho) + payload
+//   S3 -> PC:  "@BEN <json>\n"
 
 #include "cJSON.h"
 #include "driver/usb_serial_jtag.h"
@@ -18,6 +22,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "mbedtls/base64.h"
+#include "bancada.hpp"
 #include "porteiro.hpp"
 #include <cstring>
 #include <string>
@@ -96,21 +101,42 @@ void responder(const uint8_t *jpeg, size_t len)
 
 void tarefa(void *)
 {
-    const uint8_t magic[4] = {'E', 'M', 'B', '?'};
     auto *jpeg = (uint8_t *)heap_caps_malloc(MAX_JPEG, MALLOC_CAP_SPIRAM);
-    size_t casado = 0;
+    uint32_t janela = 0;
     bool silenciado = false;
     while (true) {
         uint8_t c;
         if (usb_serial_jtag_read_bytes(&c, 1, portMAX_DELAY) != 1) {
             continue;
         }
-        // Sincroniza no "EMB?" byte a byte: lixo antes do comando é descartado.
-        casado = (c == magic[casado]) ? casado + 1 : (c == magic[0] ? 1 : 0);
-        if (casado < sizeof(magic)) {
+        // Sincroniza no "EMB?" ou "BEN?" com uma janela dos últimos 4 bytes: lixo antes do comando é descartado.
+        janela = (janela << 8) | c;
+        bool bancada = janela == ('B' << 24 | 'E' << 16 | 'N' << 8 | '?');
+        if (janela != ('E' << 24 | 'M' << 16 | 'B' << 8 | '?') && !bancada) {
             continue;
         }
-        casado = 0;
+        janela = 0;
+        if (bancada) {
+            uint8_t op = 0;
+            uint32_t n = 0;
+            if (!ler(&op, 1, pdMS_TO_TICKS(2000)) || !ler((uint8_t *)&n, 4, pdMS_TO_TICKS(2000))) {
+                continue;
+            }
+            if (!silenciado) {
+                esp_log_level_set("*", ESP_LOG_NONE);
+                silenciado = true;
+            }
+            auto *p = (uint8_t *)heap_caps_malloc(n ? n : 1, MALLOC_CAP_SPIRAM);
+            if (!p || !ler(p, n, pdMS_TO_TICKS(20000))) {
+                heap_caps_free(p);
+                escrever("@ERR bancada: falha ao receber o payload\n");
+                continue;
+            }
+            std::string r = bancada_comando((char)op, p, n);
+            heap_caps_free(p);
+            escrever("@BEN " + r + "\n");
+            continue;
+        }
         uint32_t len = 0;
         if (!ler((uint8_t *)&len, sizeof(len), pdMS_TO_TICKS(2000))) {
             continue;
