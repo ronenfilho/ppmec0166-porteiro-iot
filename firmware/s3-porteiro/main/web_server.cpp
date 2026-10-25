@@ -4,6 +4,7 @@
 #include "esp_check.h"
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
+#include "esp_https_server.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "porteiro.hpp"
@@ -16,6 +17,11 @@ static const char *TAG = "web";
 
 extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char index_html_end[] asm("_binary_index_html_end");
+// Certificado autoassinado do HTTPS (tools/gerar_certificado.sh): a câmera ao vivo do navegador exige HTTPS.
+extern const unsigned char servercert_start[] asm("_binary_servercert_pem_start");
+extern const unsigned char servercert_end[] asm("_binary_servercert_pem_end");
+extern const unsigned char prvtkey_start[] asm("_binary_prvtkey_pem_start");
+extern const unsigned char prvtkey_end[] asm("_binary_prvtkey_pem_end");
 
 namespace {
 
@@ -318,17 +324,8 @@ esp_err_t get_status(httpd_req_t *req)
 
 } // namespace
 
-esp_err_t web_server_start()
+static esp_err_t registrar_rotas(httpd_handle_t server)
 {
-    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.stack_size = 8192;
-    cfg.max_uri_handlers = 8;
-    cfg.recv_wait_timeout = 10;
-    cfg.send_wait_timeout = 10;
-    cfg.lru_purge_enable = true;
-    httpd_handle_t server = nullptr;
-    ESP_RETURN_ON_ERROR(httpd_start(&server, &cfg), TAG, "falha ao iniciar o httpd");
-
     const httpd_uri_t rotas[] = {
         {.uri = "/", .method = HTTP_GET, .handler = get_index, .user_ctx = nullptr},
         {.uri = "/api/consulta", .method = HTTP_POST, .handler = post_consulta, .user_ctx = nullptr},
@@ -341,6 +338,44 @@ esp_err_t web_server_start()
     for (const auto &r : rotas) {
         ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &r), TAG, "falha ao registrar %s", r.uri);
     }
+    return ESP_OK;
+}
+
+esp_err_t web_server_start()
+{
+    // HTTP (porta 80): página e API, como antes.
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.stack_size = 8192;
+    cfg.max_uri_handlers = 8;
+    cfg.max_open_sockets = 4;
+    cfg.recv_wait_timeout = 10;
+    cfg.send_wait_timeout = 10;
+    cfg.lru_purge_enable = true;
+    httpd_handle_t server = nullptr;
+    ESP_RETURN_ON_ERROR(httpd_start(&server, &cfg), TAG, "falha ao iniciar o httpd");
+    ESP_RETURN_ON_ERROR(registrar_rotas(server), TAG, "rotas HTTP");
     ESP_LOGI(TAG, "servidor HTTP no ar (upload max %d KB)", CONFIG_PORTEIRO_MAX_UPLOAD_KB);
+
+    // HTTPS (porta 443): mesma página e API. Necessário para a aba "Porteiro" (câmera ao vivo via getUserMedia).
+    // O TLS aloca na PSRAM (CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC) para não apertar a RAM interna.
+    httpd_ssl_config_t scfg = HTTPD_SSL_CONFIG_DEFAULT();
+    scfg.httpd.stack_size = 10240;
+    scfg.httpd.max_uri_handlers = 8;
+    scfg.httpd.max_open_sockets = 3;
+    scfg.httpd.recv_wait_timeout = 10;
+    scfg.httpd.send_wait_timeout = 10;
+    scfg.httpd.lru_purge_enable = true;
+    scfg.httpd.ctrl_port = 32769; // diferente do servidor HTTP
+    scfg.servercert = servercert_start;
+    scfg.servercert_len = servercert_end - servercert_start;
+    scfg.prvtkey_pem = prvtkey_start;
+    scfg.prvtkey_len = prvtkey_end - prvtkey_start;
+    httpd_handle_t sserver = nullptr;
+    if (httpd_ssl_start(&sserver, &scfg) == ESP_OK) {
+        registrar_rotas(sserver);
+        ESP_LOGI(TAG, "servidor HTTPS no ar (porta 443, certificado autoassinado)");
+    } else {
+        ESP_LOGW(TAG, "falha ao iniciar o HTTPS: a aba Porteiro (camera ao vivo) nao vai funcionar");
+    }
     return ESP_OK;
 }

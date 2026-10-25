@@ -1,0 +1,9 @@
+
+# HTTPS (aba "Porteiro" com câmera ao vivo): TLS alocado na PSRAM e buffers dinâmicos
+CONFIG_ESP_HTTPS_SERVER_ENABLE=y
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+CONFIG_LWIP_MAX_SOCKETS=16
+# mDNS (porteiro.local) com pilha e memória na PSRAM: a RAM interna fica para Wi-Fi, HTTP e HTTPS
+CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y
+CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y

@@ -169,7 +169,8 @@ esp_err_t coleta_serial_start()
         ESP_LOGE(TAG, "falha ao instalar o driver USB-Serial/JTAG: %s", esp_err_to_name(ret));
         return ret;
     }
-    xTaskCreate(tarefa, "coleta_serial", 8192, nullptr, 4, nullptr);
+    // pilha na PSRAM: a tarefa só lê a USB e roda inferência (nunca grava na flash), e a RAM interna fica para a rede
+    xTaskCreatePinnedToCoreWithCaps(tarefa, "coleta_serial", 8192, nullptr, 4, nullptr, tskNO_AFFINITY, MALLOC_CAP_SPIRAM);
     ESP_LOGI(TAG, "coleta de embeddings pela USB nativa pronta");
     return ESP_OK;
 }

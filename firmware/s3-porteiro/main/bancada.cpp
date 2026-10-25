@@ -12,6 +12,7 @@
 //   ks2        34 B  estimativa KS2 (L=32 níveis, m=256): 32 consultas a uma tabela por consulta + 1 divisão
 
 #include "esp_heap_caps.h"
+#include "porteiro.hpp"
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -109,7 +110,15 @@ std::string filtrar(const uint8_t *p, size_t len)
     float q[D], qr[D], tau;
     memcpy(q, p, sizeof(q));
     memcpy(&tau, p + sizeof(q), sizeof(float));
-    static float tabela_dram[KS_L * KS_M]; // 32 KB em RAM interna
+    // tabela da consulta (32 KB) e lista de sobreviventes alocadas só durante a busca, na PSRAM:
+    // vetores estáticos aqui ocupariam ~96 KB de RAM interna permanentemente (falta para Wi-Fi/TLS)
+    auto *tabela_dram = (float *)psram(KS_L * KS_M * sizeof(float));
+    auto *sobrev = (int *)psram(s_n * sizeof(int));
+    if (!tabela_dram || !sobrev) {
+        heap_caps_free(tabela_dram);
+        heap_caps_free(sobrev);
+        return json_erro("sem memoria para a busca com filtro");
+    }
     int64_t t0 = esp_timer_get_time();
     girar(q, qr);
     int64_t t1 = esp_timer_get_time();
@@ -125,9 +134,8 @@ std::string filtrar(const uint8_t *p, size_t len)
         }
     }
     int64_t t2 = esp_timer_get_time();
-    static int sobrev[16384];
     int ns = 0;
-    for (int i = 0; i < s_n && ns < 16384; i++) {
+    for (int i = 0; i < s_n; i++) {
         const uint8_t *c = s_ks_idx + (size_t)i * KS_L;
         float est = 0;
         for (int l = 0; l < KS_L; l++) {
@@ -148,6 +156,8 @@ std::string filtrar(const uint8_t *p, size_t len)
         }
     }
     int64_t t4 = esp_timer_get_time();
+    heap_caps_free(tabela_dram);
+    heap_caps_free(sobrev);
     char buf[260];
     snprintf(buf, sizeof(buf),
              "{\"top1\":%d,\"sim\":%.6f,\"sobreviventes\":%d,\"n\":%d,\"us_rotacao\":%lld,\"us_tabela\":%lld,"
@@ -286,7 +296,11 @@ std::string capacidade(const uint8_t *p, size_t len)
     const size_t reserva = CONFIG_PORTEIRO_RESERVA_PSRAM_KB * 1024;
     // blocos de ~32 KB para todos os formatos (não exige memória contígua grande, como a lista da DataBase)
     const size_t bloco = bpe >= 32768 ? 1 : 32768 / bpe;
-    static void *blocos[8192];
+    auto **blocos = (void **)psram(8192 * sizeof(void *)); // 32 KB na PSRAM só durante a medição
+    if (!blocos) {
+        heap_caps_free(bloco_fixo);
+        return json_erro("sem memoria");
+    }
     int nb = 0;
     while (nb < 8192 && heap_caps_get_free_size(MALLOC_CAP_SPIRAM) > reserva + bloco * bpe) {
         blocos[nb] = psram(bloco * bpe);
@@ -299,6 +313,7 @@ std::string capacidade(const uint8_t *p, size_t len)
         heap_caps_free(blocos[i]);
     }
     heap_caps_free(bloco_fixo);
+    heap_caps_free(blocos);
     return "{\"bytes_por_cadastro\":" + std::to_string(bpe) + ",\"cadastros\":" + std::to_string(nb * bloco) +
            ",\"bloco\":" + std::to_string(bloco) + ",\"fixo\":" + std::to_string(fixo) + "}";
 }
@@ -388,6 +403,19 @@ std::string bancada_comando(char op, const uint8_t *p, size_t len)
         s_ks_S = s_ks_A = nullptr;
         s_n = s_cap = s_ks_n = 0;
         return "{\"ok\":\"liberado\"}";
+    case 'P': // consulta completa do porteiro (contagem de pessoas + rostos), igual à da página: carrega todos os modelos
+    {
+        ConsultaResultado r;
+        esp_err_t ret = porteiro::consultar(p, len, -1, r);
+        char buf[200];
+        snprintf(buf, sizeof(buf),
+                 "{\"ok\":%s,\"largura\":%d,\"altura\":%d,\"pessoas\":%d,\"rostos\":%d,\"ms\":%.0f,"
+                 "\"psram_livre\":%u,\"psram_maior_bloco\":%u}",
+                 ret == ESP_OK ? "true" : "false", r.largura, r.altura, (int)r.pessoas.size(), (int)r.rostos.size(),
+                 r.tempos.total_ms, (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+        return buf;
+    }
     case 'Q':
         return consultar(p, len);
     case 'B':

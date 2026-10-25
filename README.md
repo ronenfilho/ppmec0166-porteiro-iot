@@ -37,11 +37,16 @@ A decisão e a base biométrica ficam no nó fixo; o celular atua apenas como c�
 - ESP-DL **3.3.13** (via Component Manager, versões travadas em `dependencies.lock`)
 
 ```
+tools/gerar_certificado.sh          # certificado do HTTPS (uma vez; a chave privada fica fora do git)
 cd firmware/s3-porteiro
 idf.py set-target esp32s3
 idf.py build
 idf.py -p /dev/cu.usbmodemXXXX flash monitor
 ```
+
+A página fica em `http://porteiro.local` e `https://porteiro.local` (ou `192.168.4.1` na rede própria `porteiro-iot`).
+A aba **Porteiro** (vídeo ao vivo, tela verde ao reconhecer) exige o endereço **https**, porque os navegadores só liberam
+a câmera ao vivo em página segura. Na primeira vez, aceite o aviso do certificado autoassinado.
 
 ## Status
 

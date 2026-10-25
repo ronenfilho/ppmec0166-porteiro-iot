@@ -14,10 +14,11 @@ set(requires    human_face_recognition
                 json
                 mdns
                 esp_driver_usb_serial_jtag
-                mbedtls)
+                mbedtls
+                esp_https_server)
 
 file(GLOB embed_files "${PROJECT_DIR}/faces/*.jpg")
 
 idf_component_register(SRC_DIRS ${src_dirs} INCLUDE_DIRS ${include_dirs} REQUIRES ${requires}
                        EMBED_FILES ${embed_files}
-                       EMBED_TXTFILES web/index.html)
+                       EMBED_TXTFILES web/index.html certs/servercert.pem certs/prvtkey.pem)

@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Porteiro IoT</title>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --tx:#1d2330; --mut:#667085; --pri:#2563eb; --ok:#16a34a; --no:#dc2626; --ped:#2563eb; --bd:#e4e7ec; }
@@ -13,7 +13,7 @@
   header h1 { margin:0; font-size:20px; }
   header p { margin:2px 0 0; color:var(--mut); font-size:13px; }
   nav { display:flex; gap:6px; padding:0 16px; }
-  nav button { flex:1; padding:10px; border:1px solid var(--bd); background:var(--card); color:var(--tx); border-radius:10px; font-size:15px; }
+  nav button { flex:1 1 0; min-width:0; padding:10px 4px; border:1px solid var(--bd); background:var(--card); color:var(--tx); border-radius:10px; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   nav button.on { background:var(--pri); border-color:var(--pri); color:#fff; }
   section { display:none; margin:12px 16px; padding:16px; background:var(--card); border:1px solid var(--bd); border-radius:14px; }
   section.on { display:block; }
@@ -29,6 +29,32 @@
   li button { border:1px solid var(--no); color:var(--no); background:transparent; border-radius:8px; padding:6px 10px; }
   .msg { min-height:1.4em; margin-top:8px; }
   .ok { color:var(--ok); } .no { color:var(--no); }
+  /* aba Porteiro: tela simulada do porteiro digital com vídeo ao vivo */
+  .tela { position:relative; border-radius:14px; overflow:hidden; background:#000; border:6px solid #475467; transition:border-color .2s, box-shadow .2s; aspect-ratio:4/3; }
+  @media (orientation: portrait) { .tela { aspect-ratio:3/4; } }
+  .tela.ok { border-color:var(--ok); box-shadow:0 0 0 5px rgba(22,163,74,.35); }
+  .tela.no { border-color:var(--no); }
+  .tela video { width:100%; height:100%; object-fit:cover; display:block; }
+  .tela.espelho video, .tela.espelho #ov { transform:scaleX(-1); }
+  #ov { position:absolute; inset:0; width:100%; height:100%; display:block; margin:0; border-radius:0; pointer-events:none; }
+  .faixa { position:absolute; left:0; right:0; bottom:0; padding:10px 12px; font-size:18px; line-height:1.25; font-weight:700; text-align:center; color:#fff; background:rgba(17,24,39,.72); transition:background .2s; }
+  .tela.ok .faixa { background:rgba(22,163,74,.93); }
+  .tela.no .faixa { background:rgba(220,38,38,.9); }
+  .relogio { position:absolute; top:10px; right:12px; color:#fff; font:600 14px system-ui; text-shadow:0 1px 3px #000; }
+  .ctrl { display:flex; gap:8px; margin-top:10px; }
+  .ctrl .btn { margin:0; }
+  .ctrl .btn.alt { background:transparent; color:var(--pri); border:1px solid var(--pri); flex:0 0 auto; width:auto; padding:14px 16px; }
+  /* modo porteiro (tela cheia): some o cabeçalho e as abas, o vídeo ocupa a tela em pé */
+  body.kiosk { overflow:hidden; }
+  body.kiosk header, body.kiosk nav { display:none; }
+  body.kiosk #porteiro { position:fixed; inset:0; margin:0; border:0; border-radius:0; z-index:10; display:flex; flex-direction:column; gap:8px;
+    padding:max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); background:#000; }
+  body.kiosk .tela { flex:1 1 auto; min-height:0; aspect-ratio:auto; }
+  body.kiosk .ctrl { margin-top:0; }
+  body.kiosk .faixa { font-size:22px; padding:14px 12px; }
+  body.kiosk .relogio { font-size:18px; top:12px; right:14px; }
+  body.kiosk #mPorteiro { margin:0; min-height:0; }
+  body.kiosk #pInfo { color:#98a2b3; text-align:center; font-size:12px; }
 </style>
 </head>
 <body>
@@ -40,6 +66,7 @@
   <button data-tab="consulta" class="on">Consultar</button>
   <button data-tab="cadastro">Cadastrar</button>
   <button data-tab="lista">Cadastros</button>
+  <button data-tab="porteiro">Porteiro</button>
 </nav>
 
 <section id="consulta" class="on">
@@ -66,6 +93,21 @@
   <div class="msg" id="mLista"></div>
 </section>
 
+<section id="porteiro">
+  <div class="tela espelho" id="tela">
+    <video id="vid" playsinline muted autoplay></video>
+    <canvas id="ov"></canvas>
+    <div class="relogio" id="relogio"></div>
+    <div class="faixa" id="faixa">Toque em Iniciar</div>
+  </div>
+  <div class="ctrl">
+    <button class="btn" id="bIniciar">▶ Iniciar porteiro</button>
+    <button class="btn alt" id="bCam" title="Trocar câmera">🔄</button>
+  </div>
+  <div class="msg" id="mPorteiro"></div>
+  <div class="mut" id="pInfo">Vídeo ao vivo: cada quadro vai ao ESP32-S3, que conta as pessoas e reconhece os rostos. A imagem não é armazenada.</div>
+</section>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const LADO_MAX = 640, QUALIDADE = 0.85;
@@ -75,6 +117,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button, section').forEach(e => e.classList.remove('on'));
   b.classList.add('on'); $(b.dataset.tab).classList.add('on');
   if (b.dataset.tab === 'lista') carregarLista();
+  if (b.dataset.tab !== 'porteiro') pararPorteiro();
 });
 
 // Token guardado só neste navegador
@@ -173,6 +216,129 @@ async function excluir(q) {
   carregarLista();
 }
 $('limpar').onclick = () => { if (window.confirm('Excluir todos os cadastros?')) excluir('todos=1'); };
+
+// ---------- Aba Porteiro: vídeo ao vivo + reconhecimento contínuo no ESP32-S3 ----------
+// Um quadro por vez: só envia o próximo quando a resposta do anterior chega (~1-2 quadros/s).
+// O verde fica por SEGURA_OK ms depois do último reconhecimento, para a tela não piscar entre quadros.
+const SEGURA_OK = 2500;
+let fluxo = null, rodando = false, camera = 'user', ultimoOk = 0, nomesOk = [], travaTela = null;
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+function cameraDisponivel() {
+  return window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+}
+
+function avisoHttps() {
+  const alvo = 'https://' + location.host + '/';
+  $('mPorteiro').innerHTML = 'A câmera ao vivo do navegador só funciona em página segura (HTTPS). ' +
+    `<a href="${alvo}">Abra ${alvo}</a> e aceite o aviso do certificado (autoassinado do porteiro).`;
+  $('mPorteiro').className = 'msg no';
+}
+
+function estado(cls, texto) {
+  $('tela').className = 'tela' + (camera === 'user' ? ' espelho' : '') + (cls ? ' ' + cls : '');
+  $('faixa').textContent = texto;
+}
+
+async function iniciarPorteiro() {
+  if (!cameraDisponivel()) { avisoHttps(); return; }
+  try {
+    // em pé, pede a câmera em retrato (480x640) para usar a tela inteira sem recorte excessivo
+    const retrato = window.innerHeight > window.innerWidth;
+    fluxo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: camera,
+      width: { ideal: retrato ? 480 : 640 }, height: { ideal: retrato ? 640 : 480 } } });
+    $('vid').srcObject = fluxo; await $('vid').play();
+  } catch (e) {
+    $('mPorteiro').textContent = 'Não foi possível abrir a câmera: ' + e.message; $('mPorteiro').className = 'msg no';
+    return;
+  }
+  $('mPorteiro').textContent = ''; rodando = true;
+  $('bIniciar').textContent = '■ Parar';
+  document.body.classList.add('kiosk');
+  try { travaTela = await navigator.wakeLock.request('screen'); } catch (e) {}  // tela sempre acesa, se suportado
+  desenharGuia();
+  estado('', 'Posicione o rosto no oval');
+  laco();
+}
+
+function pararPorteiro() {
+  rodando = false;
+  if (fluxo) { fluxo.getTracks().forEach(t => t.stop()); fluxo = null; }
+  $('vid').srcObject = null; $('bIniciar').textContent = '▶ Iniciar porteiro';
+  document.body.classList.remove('kiosk');
+  if (travaTela) { travaTela.release().catch(() => {}); travaTela = null; }
+  $('ov').getContext('2d').clearRect(0, 0, $('ov').width, $('ov').height);
+  estado('', 'Toque em Iniciar');
+}
+
+// Captura o quadro atual do vídeo, reduzido a no máximo 640 px, como JPEG.
+async function quadro() {
+  const v = $('vid'), k = Math.min(1, LADO_MAX / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+}
+
+// Guia oval no centro da tela: onde posicionar o rosto (aparece enquanto nenhum rosto é detectado)
+function guia(g, w, h) {
+  g.save(); g.setLineDash([10, 8]); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.75)';
+  g.beginPath(); g.ellipse(w / 2, h * 0.42, Math.min(w * 0.3, h * 0.22), Math.min(h * 0.28, w * 0.4), 0, 0, 2 * Math.PI); g.stroke();
+  g.restore();
+}
+function desenharGuia() {
+  const ov = $('ov'), g = ov.getContext('2d');
+  ov.width = ov.clientWidth; ov.height = ov.clientHeight; g.clearRect(0, 0, ov.width, ov.height); guia(g, ov.width, ov.height);
+}
+
+function desenharOverlay(res) {
+  const ov = $('ov'), v = $('vid'), g = ov.getContext('2d');
+  ov.width = ov.clientWidth; ov.height = ov.clientHeight;
+  // o vídeo usa object-fit: cover; converte coordenadas da imagem enviada para a tela
+  const esc = Math.max(ov.width / res.largura, ov.height / res.altura);
+  const dx = (ov.width - res.largura * esc) / 2, dy = (ov.height - res.altura * esc) / 2;
+  const R = (b) => [dx + b[0] * esc, dy + b[1] * esc, (b[2] - b[0]) * esc, (b[3] - b[1]) * esc];
+  g.clearRect(0, 0, ov.width, ov.height); g.lineWidth = 3;
+  for (const p of res.pessoas) { g.strokeStyle = 'rgba(37,99,235,.8)'; g.strokeRect(...R(p.box)); }
+  for (const f of res.rostos) { g.strokeStyle = f.reconhecido ? '#16a34a' : '#dc2626'; g.lineWidth = 4; g.strokeRect(...R(f.box)); }
+  if (!res.rostos.length) guia(g, ov.width, ov.height);
+}
+
+async function laco() {
+  let n = 0, t0 = performance.now();
+  while (rodando) {
+    try {
+      const blob = await quadro();
+      const t = performance.now();
+      const res = await enviar('/api/consulta', blob);
+      if (!rodando) break;
+      desenharOverlay(res);
+      const nomes = res.rostos.filter(f => f.reconhecido).map(f => f.nome);
+      if (nomes.length) {
+        if (performance.now() - ultimoOk > SEGURA_OK && navigator.vibrate) navigator.vibrate(120);
+        ultimoOk = performance.now(); nomesOk = [...new Set(nomes)];
+      }
+      if (performance.now() - ultimoOk < SEGURA_OK) estado('ok', '✅ Acesso liberado — ' + nomesOk.join(', '));
+      else if (res.num_rostos > 0) estado('no', '⛔ Não reconhecido');
+      else estado('', res.num_pessoas > 0 ? 'Centralize o rosto no oval' : 'Posicione o rosto no oval');
+      n++;
+      const fps = n / ((performance.now() - t0) / 1000);
+      $('pInfo').textContent = `ESP32-S3: ${res.tempos_ms.inferencia_total.toFixed(0)} ms · ponta a ponta ` +
+        `${(performance.now() - t).toFixed(0)} ms · ${fps.toFixed(1)} quadros/s · ${res.num_pessoas} pessoa(s)`;
+      $('mPorteiro').textContent = '';
+    } catch (e) {
+      if (!rodando) break;
+      $('mPorteiro').textContent = 'Erro: ' + e.message + ' (tentando de novo)'; $('mPorteiro').className = 'msg no';
+      await sleep(1000);
+    }
+  }
+}
+
+$('bIniciar').onclick = () => (rodando ? pararPorteiro() : iniciarPorteiro());
+$('bCam').onclick = () => { camera = camera === 'user' ? 'environment' : 'user'; if (rodando) { pararPorteiro(); iniciarPorteiro(); } else estado('', 'Toque em Iniciar'); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pararPorteiro(); });
+window.addEventListener("resize", () => { if (rodando) desenharGuia(); });
+setInterval(() => { $('relogio').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }, 1000);
 </script>
 </body>
 </html>

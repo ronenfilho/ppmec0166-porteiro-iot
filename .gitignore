@@ -40,3 +40,6 @@ dados/
 
 # Python
 __pycache__/
+
+# Certificado do HTTPS (gerado por tools/gerar_certificado.sh; a chave privada não vai para o git)
+firmware/s3-porteiro/main/certs/*.pem
