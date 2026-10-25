@@ -31,6 +31,11 @@ float *s_pi = nullptr;          // rotação do TurboQuant (D x D, linha-maior),
 float s_centroides[16];
 uint8_t *s_gal = nullptr;       // galeria TurboQuant 4 bits (n x 256 B, nibble alto = dimensão par)
 int s_n = 0, s_cap = 0;
+float *s_ks_S = nullptr;        // tabelas do KS2: L x m x d' (d' = 16), em PSRAM (512 KB)
+uint8_t *s_ks_idx = nullptr;    // códigos KS2 da galeria: n x L índices (1 B cada)
+float *s_ks_A = nullptr;        // ângulo de referência A de cada cadastro
+int s_ks_n = 0;
+constexpr int KS_DL = D / KS_L;
 
 void *psram(size_t n)
 {
@@ -91,6 +96,64 @@ std::string consultar(const uint8_t *p, size_t len)
     char buf[160];
     snprintf(buf, sizeof(buf), "{\"top1\":%d,\"sim\":%.6f,\"us_rotacao\":%lld,\"us_varredura\":%lld,\"n\":%d}",
              melhor, s_melhor, (long long)(t1 - t0), (long long)(t2 - t1), s_n);
+    return buf;
+}
+
+// 'F': busca completa na placa com dados reais — rotação (compartilhada com o TurboQuant), tabela KS2 da consulta,
+// filtro KS2 (estimativa >= tau) e etapa exata TurboQuant 4 bits só nos sobreviventes. Payload: 512 float32 + tau.
+std::string filtrar(const uint8_t *p, size_t len)
+{
+    if (len != (D + 1) * sizeof(float) || !s_pi || !s_ks_S || s_ks_n != s_n || s_n == 0) {
+        return json_erro("filtro: consulta invalida ou galeria/KS2 incompletos");
+    }
+    float q[D], qr[D], tau;
+    memcpy(q, p, sizeof(q));
+    memcpy(&tau, p + sizeof(q), sizeof(float));
+    static float tabela_dram[KS_L * KS_M]; // 32 KB em RAM interna
+    int64_t t0 = esp_timer_get_time();
+    girar(q, qr);
+    int64_t t1 = esp_timer_get_time();
+    for (int l = 0; l < KS_L; l++) {
+        const float *ql = qr + l * KS_DL;
+        const float *Sl = s_ks_S + (size_t)l * KS_M * KS_DL;
+        for (int j = 0; j < KS_M; j++) {
+            float acc = 0;
+            for (int t = 0; t < KS_DL; t++) {
+                acc += ql[t] * Sl[j * KS_DL + t];
+            }
+            tabela_dram[l * KS_M + j] = acc;
+        }
+    }
+    int64_t t2 = esp_timer_get_time();
+    static int sobrev[16384];
+    int ns = 0;
+    for (int i = 0; i < s_n && ns < 16384; i++) {
+        const uint8_t *c = s_ks_idx + (size_t)i * KS_L;
+        float est = 0;
+        for (int l = 0; l < KS_L; l++) {
+            est += tabela_dram[l * KS_M + c[l]];
+        }
+        if (est >= tau * s_ks_A[i]) { // est / A >= tau, sem divisão
+            sobrev[ns++] = i;
+        }
+    }
+    int64_t t3 = esp_timer_get_time();
+    int melhor = -1;
+    float s_melhor = -2;
+    for (int k = 0; k < ns; k++) {
+        float sc = pontuar_tq4(qr, s_gal + (size_t)sobrev[k] * TQ_BYTES);
+        if (sc > s_melhor) {
+            s_melhor = sc;
+            melhor = sobrev[k];
+        }
+    }
+    int64_t t4 = esp_timer_get_time();
+    char buf[260];
+    snprintf(buf, sizeof(buf),
+             "{\"top1\":%d,\"sim\":%.6f,\"sobreviventes\":%d,\"n\":%d,\"us_rotacao\":%lld,\"us_tabela\":%lld,"
+             "\"us_filtro\":%lld,\"us_exata\":%lld,\"us_total\":%lld}",
+             melhor, s_melhor, ns, s_n, (long long)(t1 - t0), (long long)(t2 - t1), (long long)(t3 - t2),
+             (long long)(t4 - t3), (long long)(t4 - t0));
     return buf;
 }
 
@@ -210,11 +273,16 @@ std::string bancada_sintetica(const uint8_t *p, size_t len)
 // 'K': capacidade real — aloca blocos de N cadastros até a PSRAM recusar (respeitando a reserva do firmware)
 std::string capacidade(const uint8_t *p, size_t len)
 {
-    if (len != 4) {
-        return json_erro("payload: uint32 bytes por cadastro");
+    if (len != 8) {
+        return json_erro("payload: uint32 bytes por cadastro, uint32 sobrecarga fixa (bytes)");
     }
-    uint32_t bpe;
+    uint32_t bpe, fixo;
     memcpy(&bpe, p, 4);
+    memcpy(&fixo, p + 4, 4);
+    void *bloco_fixo = fixo ? psram(fixo) : nullptr; // rotação/tabelas que o formato exige (ocupam PSRAM de verdade)
+    if (fixo && !bloco_fixo) {
+        return json_erro("sem memoria para a sobrecarga fixa");
+    }
     const size_t reserva = CONFIG_PORTEIRO_RESERVA_PSRAM_KB * 1024;
     // blocos de ~32 KB para todos os formatos (não exige memória contígua grande, como a lista da DataBase)
     const size_t bloco = bpe >= 32768 ? 1 : 32768 / bpe;
@@ -230,8 +298,9 @@ std::string capacidade(const uint8_t *p, size_t len)
     for (int i = 0; i < nb; i++) {
         heap_caps_free(blocos[i]);
     }
+    heap_caps_free(bloco_fixo);
     return "{\"bytes_por_cadastro\":" + std::to_string(bpe) + ",\"cadastros\":" + std::to_string(nb * bloco) +
-           ",\"bloco\":" + std::to_string(bloco) + "}";
+           ",\"bloco\":" + std::to_string(bloco) + ",\"fixo\":" + std::to_string(fixo) + "}";
 }
 
 } // namespace
@@ -259,6 +328,11 @@ std::string bancada_comando(char op, const uint8_t *p, size_t len)
             return json_erro("payload: uint32 capacidade");
         }
         heap_caps_free(s_gal);
+        heap_caps_free(s_ks_idx);
+        heap_caps_free(s_ks_A);
+        s_ks_idx = nullptr;
+        s_ks_A = nullptr;
+        s_ks_n = 0;
         memcpy(&s_cap, p, 4);
         s_n = 0;
         s_gal = (uint8_t *)psram((size_t)s_cap * TQ_BYTES);
@@ -270,6 +344,50 @@ std::string bancada_comando(char op, const uint8_t *p, size_t len)
         memcpy(s_gal + (size_t)s_n * TQ_BYTES, p, len);
         s_n += len / TQ_BYTES;
         return "{\"n\":" + std::to_string(s_n) + "}";
+    case 'S': // tabelas do KS2 (L x m x d' float32)
+        if (len != (size_t)KS_L * KS_M * KS_DL * sizeof(float)) {
+            return json_erro("tabelas KS2: 32x256x16 float32");
+        }
+        if (!s_ks_S && !(s_ks_S = (float *)psram(len))) {
+            return json_erro("sem memoria para as tabelas KS2");
+        }
+        memcpy(s_ks_S, p, len);
+        return "{\"ok\":\"tabelas_ks2\"}";
+    case 'H': // acrescenta códigos KS2 (n x (32 B de índices + float32 A)), na mesma ordem da galeria
+    {
+        const size_t reg = KS_L + sizeof(float);
+        if (len % reg) {
+            return json_erro("bloco KS2 invalido");
+        }
+        if (!s_ks_idx) {
+            s_ks_idx = (uint8_t *)psram((size_t)s_cap * KS_L);
+            s_ks_A = (float *)psram((size_t)s_cap * sizeof(float));
+            s_ks_n = 0;
+        }
+        int n = len / reg;
+        if (!s_ks_idx || !s_ks_A || s_ks_n + n > s_cap) {
+            return json_erro("codigos KS2 excedem a capacidade");
+        }
+        for (int i = 0; i < n; i++) {
+            memcpy(s_ks_idx + (size_t)(s_ks_n + i) * KS_L, p + i * reg, KS_L);
+            memcpy(s_ks_A + s_ks_n + i, p + i * reg + KS_L, sizeof(float));
+        }
+        s_ks_n += n;
+        return "{\"ks_n\":" + std::to_string(s_ks_n) + "}";
+    }
+    case 'F':
+        return filtrar(p, len);
+    case 'L': // libera todo o estado da bancada (antes de medir capacidade)
+        heap_caps_free(s_pi);
+        heap_caps_free(s_gal);
+        heap_caps_free(s_ks_S);
+        heap_caps_free(s_ks_idx);
+        heap_caps_free(s_ks_A);
+        s_pi = nullptr;
+        s_gal = s_ks_idx = nullptr;
+        s_ks_S = s_ks_A = nullptr;
+        s_n = s_cap = s_ks_n = 0;
+        return "{\"ok\":\"liberado\"}";
     case 'Q':
         return consultar(p, len);
     case 'B':
