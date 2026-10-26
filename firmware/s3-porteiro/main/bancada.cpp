@@ -407,12 +407,14 @@ std::string bancada_comando(char op, const uint8_t *p, size_t len)
     {
         ConsultaResultado r;
         esp_err_t ret = porteiro::consultar(p, len, -1, r);
-        char buf[200];
+        char buf[300];
+        int id = r.rostos.empty() ? -1 : r.rostos[0].id;
+        float sim = r.rostos.empty() ? 0 : r.rostos[0].similaridade;
         snprintf(buf, sizeof(buf),
                  "{\"ok\":%s,\"largura\":%d,\"altura\":%d,\"pessoas\":%d,\"rostos\":%d,\"ms\":%.0f,"
-                 "\"psram_livre\":%u,\"psram_maior_bloco\":%u}",
+                 "\"reconhecer_ms\":%.1f,\"id\":%d,\"sim\":%.6f,\"psram_livre\":%u,\"psram_maior_bloco\":%u}",
                  ret == ESP_OK ? "true" : "false", r.largura, r.altura, (int)r.pessoas.size(), (int)r.rostos.size(),
-                 r.tempos.total_ms, (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                 r.tempos.total_ms, r.tempos.reconhecer_ms, id, sim, (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
         return buf;
     }

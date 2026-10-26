@@ -1,9 +1,10 @@
 #include "porteiro.hpp"
 
 #include "dl_image_jpeg.hpp"
-#include "dl_recognition_database.hpp"
+#include "esp_check.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "galeria_tq.hpp"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -12,6 +13,7 @@
 #include "pedestrian_detect.hpp"
 #include "spiflash_fatfs.hpp"
 #include <cstdio>
+#include <algorithm>
 #include <filesystem>
 
 static const char *TAG = "porteiro";
@@ -19,15 +21,10 @@ static const char *TAG = "porteiro";
 namespace porteiro {
 namespace {
 
-const std::string DB_PATH = std::string(CONFIG_SPIFLASH_MOUNT_POINT) + "/face.db";
-const std::string NOMES_PATH = std::string(CONFIG_SPIFLASH_MOUNT_POINT) + "/nomes.txt";
-
 SemaphoreHandle_t s_mutex;
 HumanFaceDetect *s_face_detect;
 HumanFaceFeat *s_feat;
 PedestrianDetect *s_ped_detect;
-dl::recognition::DataBase *s_db;
-std::map<int, std::string> s_nomes; // id do embedding -> nome. Ordenado por id, como a lista interna da DataBase.
 
 struct Lock {
     Lock() { xSemaphoreTake(s_mutex, portMAX_DELAY); }
@@ -42,63 +39,6 @@ float ms_desde(int64_t t0)
 Caixa caixa_de(const dl::detect::result_t &r)
 {
     return {r.box[0], r.box[1], r.box[2], r.box[3], r.score};
-}
-
-void salvar_nomes()
-{
-    FILE *f = fopen(NOMES_PATH.c_str(), "w");
-    if (!f) {
-        ESP_LOGE(TAG, "falha ao gravar %s", NOMES_PATH.c_str());
-        return;
-    }
-    for (const auto &[id, nome] : s_nomes) {
-        fprintf(f, "%d;%s\n", id, nome.c_str());
-    }
-    fclose(f);
-}
-
-void carregar_nomes()
-{
-    s_nomes.clear();
-    FILE *f = fopen(NOMES_PATH.c_str(), "r");
-    if (!f) {
-        return;
-    }
-    char linha[128];
-    while (fgets(linha, sizeof(linha), f)) {
-        int id;
-        char nome[96];
-        if (sscanf(linha, "%d;%95[^\n]", &id, nome) == 2) {
-            s_nomes[id] = nome;
-        }
-    }
-    fclose(f);
-}
-
-// Total de embeddings já cadastrados (inclui excluídos): o id do último cadastro é exatamente esse valor.
-int total_cadastrado()
-{
-    dl::recognition::database_meta meta = {};
-    FILE *f = fopen(DB_PATH.c_str(), "rb");
-    if (!f) {
-        return -1;
-    }
-    size_t n = fread(&meta, sizeof(meta), 1, f);
-    fclose(f);
-    return n == 1 ? meta.num_feats_total : -1;
-}
-
-// DataBase::query_feat (esp-dl 3.3.13) devolve a POSIÇÃO (1-based) do embedding na lista, não o id
-// (a linha com it->id está comentada no fonte). A lista fica sempre em ordem crescente de id, então
-// a posição i corresponde ao i-ésimo id vivo de s_nomes.
-int id_da_posicao(int posicao)
-{
-    if (posicao < 1 || posicao > (int)s_nomes.size()) {
-        return -1;
-    }
-    auto it = s_nomes.begin();
-    std::advance(it, posicao - 1);
-    return it->first;
 }
 
 dl::image::img_t decodificar(const uint8_t *jpeg, size_t len)
@@ -121,16 +61,9 @@ esp_err_t init()
     s_face_detect = new HumanFaceDetect();
     s_feat = new HumanFaceFeat();
     s_ped_detect = new PedestrianDetect();
-    s_db = new dl::recognition::DataBase(DB_PATH, s_feat->get_feat_len());
-    carregar_nomes();
-    if ((int)s_nomes.size() != s_db->get_num_feats()) {
-        // Base e mapa de nomes fora de sincronia (ex: gravação interrompida): recomeça do zero.
-        ESP_LOGW(TAG, "base (%d) e nomes (%d) divergentes: limpando", s_db->get_num_feats(), (int)s_nomes.size());
-        s_db->clear_all_feats();
-        s_nomes.clear();
-        salvar_nomes();
-    }
-    ESP_LOGI(TAG, "base carregada: %d embeddings", s_db->get_num_feats());
+    // Galeria comprimida (TurboQuant 4 bits): migra sozinha a base antiga do ESP-DL na primeira vez
+    ESP_RETURN_ON_ERROR(galeria::init(CONFIG_SPIFLASH_MOUNT_POINT), TAG, "falha ao carregar a galeria");
+    ESP_LOGI(TAG, "base carregada: %d embeddings", galeria::quantidade());
     return ESP_OK;
 }
 
@@ -164,16 +97,14 @@ esp_err_t consultar(const uint8_t *jpeg, size_t len, float limiar, ConsultaResul
     t0 = esp_timer_get_time();
     for (const auto &r : rostos) {
         RostoResultado rr = {caixa_de(r), -1, "", 0.0f, false};
-        if (s_db->get_num_feats() > 0) {
-            auto feat = s_feat->run(img, r.keypoint);
-            auto top = s_db->query_feat(feat, -2.0f, 1); // limiar < -1: sempre devolve o mais próximo
-            if (!top.empty()) {
-                rr.id = id_da_posicao(top[0].id);
-                rr.similaridade = top[0].similarity;
-                rr.reconhecido = rr.similaridade >= limiar && rr.id > 0;
-                if (rr.reconhecido) {
-                    rr.nome = s_nomes[rr.id];
-                }
+        if (galeria::quantidade() > 0) {
+            auto *feat = s_feat->run(img, r.keypoint);
+            auto top = galeria::consultar((const float *)feat->data); // sempre devolve o mais próximo
+            rr.id = top.id;
+            rr.similaridade = top.similaridade;
+            rr.reconhecido = rr.similaridade >= limiar && rr.id > 0;
+            if (rr.reconhecido) {
+                rr.nome = top.nome;
             }
         }
         out.rostos.push_back(rr);
@@ -195,7 +126,7 @@ esp_err_t cadastrar(const uint8_t *jpeg, size_t len, const std::string &nome, Ca
     }
     if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < CONFIG_PORTEIRO_RESERVA_PSRAM_KB * 1024 ||
         heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < CONFIG_PORTEIRO_RESERVA_INTERNA_KB * 1024) {
-        // DataBase::enroll_feat (esp-dl 3.3.13) não verifica o malloc do embedding: sem esta guarda, a placa travaria.
+        // reserva de PSRAM para a inferência (modelos + foto decodificada); sem ela a consulta deixaria de funcionar
         heap_caps_free(img.data);
         erro = "base cheia: memoria insuficiente para novos cadastros";
         return ESP_ERR_NO_MEM;
@@ -206,18 +137,17 @@ esp_err_t cadastrar(const uint8_t *jpeg, size_t len, const std::string &nome, Ca
         erro = rostos.empty() ? "nenhum rosto na foto" : "mais de um rosto na foto";
         return ESP_ERR_INVALID_STATE;
     }
-    auto feat = s_feat->run(img, rostos.front().keypoint);
-    esp_err_t ret = s_db->enroll_feat(feat);
+    auto *feat = s_feat->run(img, rostos.front().keypoint);
+    int id = -1;
+    esp_err_t ret = galeria::cadastrar((const float *)feat->data, nome, id);
     heap_caps_free(img.data);
     if (ret != ESP_OK) {
-        erro = "falha ao gravar a base";
+        erro = ret == ESP_ERR_NO_MEM ? "base cheia: memoria insuficiente para novos cadastros" : "falha ao gravar a base";
         return ret;
     }
-    out.id = total_cadastrado();
+    out.id = id;
     out.nome = nome;
-    s_nomes[out.id] = nome;
-    salvar_nomes();
-    ESP_LOGI(TAG, "cadastrado id=%d nome=%s (base: %d)", out.id, nome.c_str(), s_db->get_num_feats());
+    ESP_LOGI(TAG, "cadastrado id=%d nome=%s (base: %d)", out.id, nome.c_str(), galeria::quantidade());
     return ESP_OK;
 }
 
@@ -249,31 +179,23 @@ std::vector<Cadastro> listar()
 {
     Lock lock;
     std::vector<Cadastro> v;
-    for (const auto &[id, nome] : s_nomes) {
+    for (const auto &[id, nome] : galeria::listar()) {
         v.push_back({id, nome});
     }
+    std::sort(v.begin(), v.end(), [](const Cadastro &a, const Cadastro &b) { return a.id < b.id; });
     return v;
 }
 
 esp_err_t excluir(int id)
 {
     Lock lock;
-    if (!s_nomes.count(id)) {
-        return ESP_ERR_NOT_FOUND;
-    }
-    ESP_RETURN_ON_ERROR(s_db->delete_feat(id), TAG, "falha ao excluir id %d", id);
-    s_nomes.erase(id);
-    salvar_nomes();
-    return ESP_OK;
+    return galeria::excluir(id);
 }
 
 esp_err_t excluir_todos()
 {
     Lock lock;
-    ESP_RETURN_ON_ERROR(s_db->clear_all_feats(), TAG, "falha ao limpar a base");
-    s_nomes.clear();
-    salvar_nomes();
-    return ESP_OK;
+    return galeria::excluir_todos();
 }
 
 } // namespace porteiro
