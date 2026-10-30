@@ -73,10 +73,14 @@ def umeyama(src, dst):
 
 
 class PipelineEsp:
-    def __init__(self, msr_thr=0.5, mnp_thr=0.5, nms_thr=0.5):
-        self.msr = ModeloEsp(DET / "human_face_detect_msr_s8_v1.espdl")
-        self.mnp = ModeloEsp(DET / "human_face_detect_mnp_s8_v1.espdl")
-        self.mfn = MFNEsp()
+    def __init__(self, msr_thr=0.5, mnp_thr=0.5, nms_thr=0.5, modelos=None):
+        """modelos: (msr, mnp, mfn) já construídos, para trocar o executor (ex.: ONNX Runtime no X2)."""
+        if modelos:
+            self.msr, self.mnp, self.mfn = modelos
+        else:
+            self.msr = ModeloEsp(DET / "human_face_detect_msr_s8_v1.espdl")
+            self.mnp = ModeloEsp(DET / "human_face_detect_mnp_s8_v1.espdl")
+            self.mfn = MFNEsp()
         self.msr_thr, self.mnp_thr, self.nms_thr = msr_thr, mnp_thr, nms_thr
 
     def detectar(self, rgb):
@@ -137,10 +141,17 @@ class PipelineEsp:
         out[dentro] = rgb[y[dentro], x[dentro]][:, ::-1]
         return out
 
+    def entrada_mfn(self, rgb, kp):
+        return _quant_entrada(self.alinhar(rgb, kp), 127.5, 127.5, self.mfn.expoente("input"))
+
     def embedding(self, rgb, kp):
-        x = _quant_entrada(self.alinhar(rgb, kp), 127.5, 127.5, self.mfn.expoente("input"))
-        e = self.mfn(x)[0].numpy()
+        e = self.mfn(self.entrada_mfn(rgb, kp))[0].numpy()
         return e / np.linalg.norm(e)
+
+    def embeddings_lote(self, entradas):
+        """Rede em lote: entradas = lista de tensores (1, 112, 112, 3) de entrada_mfn."""
+        e = self.mfn(torch.cat(entradas)).numpy()
+        return e / np.linalg.norm(e, axis=1, keepdims=True)
 
     def __call__(self, rgb):
         """Devolve a lista de rostos com box, kp e emb (L2-normalizado), como o canal EMB? da placa."""

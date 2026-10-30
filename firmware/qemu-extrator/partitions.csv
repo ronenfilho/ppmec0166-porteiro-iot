@@ -1,0 +1,6 @@
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0xA000,  20K,
+factory,  app,  factory, 0x10000, 4M,
+# lote de JPEGs gravado pelo PC: "FOTO" + uint32 n + n x (uint32 tamanho + JPEG, alinhado em 4 bytes).
+# Fica abaixo de 8 MB porque a flash emulada pelo QEMU não alcança endereços acima disso.
+fotos,    data, 0x40,    0x410000, 0x3F0000,

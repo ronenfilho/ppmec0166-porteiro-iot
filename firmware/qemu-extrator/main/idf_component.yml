@@ -1,0 +1,6 @@
+dependencies:
+  # Mesmas versões do firmware do porteiro (s3-porteiro/dependencies.lock): a comparação bit a bit depende disso.
+  espressif/human_face_recognition:
+    version: ==0.3.2
+  espressif/esp-dl:
+    version: ==3.3.13

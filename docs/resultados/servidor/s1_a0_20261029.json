@@ -1,0 +1,30 @@
+{
+  "cadastros": 1657,
+  "sem_rosto": 8,
+  "consultas_genuinas": 7389,
+  "consultas_impostoras": 4034,
+  "limiar": 0.5,
+  "cos_cadastro": {
+    "mediana": 0.9279617071151733,
+    "p05": 0.8740123629570007,
+    "minimo": 0.6726642847061157,
+    "frac_ge_095": 0.14484007242003621,
+    "frac_ge_090": 0.8340374170187085
+  },
+  "galeria_servidor": {
+    "DIR": 0.7937474624441738,
+    "FPIR": 0.0022310361923648984
+  },
+  "galeria_placa": {
+    "DIR": 0.7880633373934226,
+    "FPIR": 0.002478929102627665
+  },
+  "concordancia_decisoes": 0.961918935481047,
+  "concordancia_genuinas": 0.9412640411422385,
+  "concordancia_impostoras": 0.9997521070897373,
+  "dif_score_top1": {
+    "mediana": -0.0002345442771911621,
+    "p95_abs": 0.05490317568182945
+  },
+  "tempo_por_foto_s": 0.09046283457428217
+}
