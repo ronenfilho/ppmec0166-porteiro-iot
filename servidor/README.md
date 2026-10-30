@@ -50,6 +50,36 @@ docker rm -f porteiro-central; docker run -d --name porteiro-central --restart u
 .venv/bin/python -m pytest tests -q
 ```
 
+## `grafana/`: dashboard de acessos (etapa 3)
+
+Grafana 11.6 em Docker no servidor (`porteiro-grafana`, `--restart unless-stopped`).
+
+- **Acesso:** `https://decode-optiplex-7010.tail9ca988.ts.net:8444`, só pela tailnet, com login próprio. A senha fica em `~/Workspace/porteiro-iot/grafana.env`, fora do Git.
+- **Fonte de dados:** o plugin `frser-sqlite-datasource` lê o mesmo SQLite da central, sem um segundo banco.
+- **Provisionamento:** datasource e dashboard ficam versionados em `grafana/provisioning/`. O dashboard não é editável pela interface: para mudar, edite o JSON e reinicie o contêiner.
+
+| Painel | O que mostra |
+|---|---|
+| Indicadores | Acessos, liberados e negados no período; pessoas e tags ativas; latência média do reconhecimento no S3 |
+| Acessos por dia | Barras empilhadas por método (face × RFID) e resultado (liberado × negado) |
+| Acessos por pessoa | Ranking com face, RFID, liberados, negados e último acesso |
+| Linha do tempo | Eventos individuais: hora, pessoa, método, resultado, similaridade, pessoas na cena, latência e nó |
+| Saúde dos nós | Estado (status retido + LWT), versão, cadastros, sincronizados, último reset e PSRAM livre |
+| Mapa de calor | Acessos por hora do dia × dia da semana |
+| Ocupação | Pessoas na cena (`pedestrian_detect`) nas consultas que geraram evento |
+| Negados e desconhecidos por dia | Rostos desconhecidos e tags negadas |
+
+O período vem das variáveis globais `${__from:date:seconds}` e `${__to:date:seconds}`. A macro `$__unixEpochFrom()` do plugin não é expandida no backend.
+
+```bash
+docker run -d --name porteiro-grafana --restart unless-stopped --user 1000:1000 -p 127.0.0.1:3000:3000 \
+  --env-file ~/Workspace/porteiro-iot/grafana.env -e TZ=America/Sao_Paulo -e GF_INSTALL_PLUGINS=frser-sqlite-datasource \
+  -e GF_USERS_ALLOW_SIGN_UP=false -v ~/Workspace/porteiro-iot/grafana-dados:/var/lib/grafana \
+  -v ~/Workspace/porteiro-iot/servidor/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro \
+  -v ~/Workspace/porteiro-iot/servidor/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro \
+  -v ~/Workspace/porteiro-iot/dados-central:/dados grafana/grafana-oss:11.6.0
+```
+
 ## `s1/`: embeddings do servidor compatíveis com os da placa
 
 O servidor reproduz o pipeline de reconhecimento da placa a partir dos próprios modelos do firmware (`modelos/*.espdl`, copiados de `firmware/s3-porteiro/managed_components`):

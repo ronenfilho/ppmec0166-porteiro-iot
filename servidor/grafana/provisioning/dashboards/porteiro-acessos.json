@@ -1,0 +1,743 @@
+{
+  "uid": "porteiro-acessos",
+  "title": "Porteiro IoT — Acessos",
+  "tags": [
+    "porteiro",
+    "iot"
+  ],
+  "timezone": "browser",
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "editable": false,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Acessos no período",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT COUNT(*) AS acessos FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds}",
+          "rawQueryText": "SELECT COUNT(*) AS acessos FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds}",
+          "queryType": "table",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Liberados",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT COUNT(*) AS liberados FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.resultado = 'liberado'",
+          "rawQueryText": "SELECT COUNT(*) AS liberados FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.resultado = 'liberado'",
+          "queryType": "table",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Negados",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT COUNT(*) AS negados FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.resultado = 'negado'",
+          "rawQueryText": "SELECT COUNT(*) AS negados FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.resultado = 'negado'",
+          "queryType": "table",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Pessoas cadastradas",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT COUNT(*) AS pessoas FROM pessoas WHERE ativo",
+          "rawQueryText": "SELECT COUNT(*) AS pessoas FROM pessoas WHERE ativo",
+          "queryType": "table",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Tags RFID ativas",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT COUNT(*) AS tags FROM tags_rfid t JOIN pessoas p ON p.id = t.pessoa_id WHERE t.ativa AND p.ativo",
+          "rawQueryText": "SELECT COUNT(*) AS tags FROM tags_rfid t JOIN pessoas p ON p.id = t.pessoa_id WHERE t.ativa AND p.ativo",
+          "queryType": "table",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Latência média do reconhecimento",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT AVG(e.latencia_ms) AS latencia FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.metodo = 'face'",
+          "rawQueryText": "SELECT AVG(e.latencia_ms) AS latencia FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.metodo = 'face'",
+          "queryType": "table",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "description": "Tempo de inferência no ESP32-S3 (decodificação, pessoas, rostos e reconhecimento)",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Acessos por dia",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT CAST(strftime('%s', date(e.ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, e.metodo || ' · ' || e.resultado AS serie, COUNT(*) AS acessos FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1, 2 ORDER BY 1",
+          "rawQueryText": "SELECT CAST(strftime('%s', date(e.ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, e.metodo || ' · ' || e.resultado AS serie, COUNT(*) AS acessos FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1, 2 ORDER BY 1",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "description": "Barras empilhadas por método (face × RFID) e resultado (liberado × negado)",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "barAlignment": 0,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          },
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*liberado"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*negado"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Acessos por pessoa",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT coalesce(p.nome, 'desconhecido') AS pessoa, SUM(e.metodo = 'face') AS face, SUM(e.metodo = 'rfid') AS rfid, SUM(e.resultado = 'liberado') AS liberados, SUM(e.resultado = 'negado') AS negados, COUNT(*) AS total, datetime(MAX(e.ts), 'unixepoch', 'localtime') AS ultimo_acesso FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY total DESC LIMIT 30",
+          "rawQueryText": "SELECT coalesce(p.nome, 'desconhecido') AS pessoa, SUM(e.metodo = 'face') AS face, SUM(e.metodo = 'rfid') AS rfid, SUM(e.resultado = 'liberado') AS liberados, SUM(e.resultado = 'negado') AS negados, COUNT(*) AS total, datetime(MAX(e.ts), 'unixepoch', 'localtime') AS ultimo_acesso FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY total DESC LIMIT 30",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "description": "Ranking no período, com o método usado. Eventos de pessoas excluídas aparecem como desconhecido"
+    },
+    {
+      "id": 9,
+      "title": "Linha do tempo",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 14,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT e.ts AS time, coalesce(p.nome, 'desconhecido') AS pessoa, e.metodo AS metodo, e.resultado AS resultado, round(e.similaridade, 3) AS similaridade, e.num_pessoas AS pessoas_na_cena, round(e.latencia_ms) AS latencia_ms, e.no_id AS no FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} ORDER BY e.ts DESC LIMIT 300",
+          "rawQueryText": "SELECT e.ts AS time, coalesce(p.nome, 'desconhecido') AS pessoa, e.metodo AS metodo, e.resultado AS resultado, round(e.similaridade, 3) AS similaridade, e.num_pessoas AS pessoas_na_cena, round(e.latencia_ms) AS latencia_ms, e.no_id AS no FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} ORDER BY e.ts DESC LIMIT 300",
+          "queryType": "table",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resultado"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "liberado": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "negado": {
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "title": "Saúde dos nós",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 13,
+        "w": 10,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT id AS no, tipo, CASE WHEN online THEN 'online' ELSE 'offline' END AS estado, datetime(ultimo_contato, 'unixepoch', 'localtime') AS ultima_mudanca, versao_firmware AS versao, json_extract(status, '$.cadastros') AS cadastros, json_extract(status, '$.sincronizados') AS sincronizados, json_extract(status, '$.reset') AS ultimo_reset, json_extract(status, '$.psram_livre_kb') AS psram_livre_kb FROM nos ORDER BY id",
+          "rawQueryText": "SELECT id AS no, tipo, CASE WHEN online THEN 'online' ELSE 'offline' END AS estado, datetime(ultimo_contato, 'unixepoch', 'localtime') AS ultima_mudanca, versao_firmware AS versao, json_extract(status, '$.cadastros') AS cadastros, json_extract(status, '$.sincronizados') AS sincronizados, json_extract(status, '$.reset') AS ultimo_reset, json_extract(status, '$.psram_livre_kb') AS psram_livre_kb FROM nos ORDER BY id",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "description": "Estado vindo do status retido de cada nó (com LWT: offline quando a conexão cai)",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "estado"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "online": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "offline": {
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "title": "Mapa de calor: hora do dia × dia da semana",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT CASE strftime('%w', e.ts, 'unixepoch', 'localtime') WHEN '1' THEN '1 seg' WHEN '2' THEN '2 ter' WHEN '3' THEN '3 qua' WHEN '4' THEN '4 qui' WHEN '5' THEN '5 sex' WHEN '6' THEN '6 sáb' ELSE '7 dom' END AS dia, SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 0) AS \"00h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 1) AS \"01h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 2) AS \"02h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 3) AS \"03h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 4) AS \"04h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 5) AS \"05h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 6) AS \"06h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 7) AS \"07h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 8) AS \"08h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 9) AS \"09h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 10) AS \"10h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 11) AS \"11h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 12) AS \"12h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 13) AS \"13h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 14) AS \"14h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 15) AS \"15h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 16) AS \"16h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 17) AS \"17h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 18) AS \"18h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 19) AS \"19h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 20) AS \"20h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 21) AS \"21h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 22) AS \"22h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 23) AS \"23h\" FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY 1",
+          "rawQueryText": "SELECT CASE strftime('%w', e.ts, 'unixepoch', 'localtime') WHEN '1' THEN '1 seg' WHEN '2' THEN '2 ter' WHEN '3' THEN '3 qua' WHEN '4' THEN '4 qui' WHEN '5' THEN '5 sex' WHEN '6' THEN '6 sáb' ELSE '7 dom' END AS dia, SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 0) AS \"00h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 1) AS \"01h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 2) AS \"02h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 3) AS \"03h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 4) AS \"04h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 5) AS \"05h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 6) AS \"06h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 7) AS \"07h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 8) AS \"08h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 9) AS \"09h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 10) AS \"10h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 11) AS \"11h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 12) AS \"12h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 13) AS \"13h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 14) AS \"14h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 15) AS \"15h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 16) AS \"16h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 17) AS \"17h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 18) AS \"18h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 19) AS \"19h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 20) AS \"20h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 21) AS \"21h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 22) AS \"22h\", SUM(CAST(strftime('%H', e.ts, 'unixepoch', 'localtime') AS INTEGER) = 23) AS \"23h\" FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY 1",
+          "queryType": "table",
+          "timeColumns": []
+        }
+      ],
+      "description": "Acessos por hora (colunas) e dia da semana (linhas) no período",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "gradient"
+            },
+            "align": "center"
+          },
+          "color": {
+            "mode": "continuous-GrYlRd"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "dia"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "title": "Ocupação (pessoas na cena)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT e.ts AS time, e.num_pessoas AS pessoas FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.metodo = 'face' AND e.num_pessoas IS NOT NULL ORDER BY e.ts",
+          "rawQueryText": "SELECT e.ts AS time, e.num_pessoas AS pessoas FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.metodo = 'face' AND e.num_pessoas IS NOT NULL ORDER BY e.ts",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "description": "Contagem de pessoas (pedestrian_detect) nas consultas que geraram evento",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "points",
+            "pointSize": 6,
+            "showPoints": "always"
+          },
+          "unit": "short",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "title": "Negados e desconhecidos por dia",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT CAST(strftime('%s', date(e.ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, CASE WHEN e.metodo = 'face' THEN 'rosto desconhecido' ELSE 'tag negada' END AS serie, COUNT(*) AS tentativas FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.resultado = 'negado' GROUP BY 1, 2 ORDER BY 1",
+          "rawQueryText": "SELECT CAST(strftime('%s', date(e.ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, CASE WHEN e.metodo = 'face' THEN 'rosto desconhecido' ELSE 'tag negada' END AS serie, COUNT(*) AS tentativas FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.resultado = 'negado' GROUP BY 1, 2 ORDER BY 1",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "barAlignment": 0,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          },
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "description": "Acessos por face e RFID registrados pelo servidor central (SQLite do porteiro)"
+}

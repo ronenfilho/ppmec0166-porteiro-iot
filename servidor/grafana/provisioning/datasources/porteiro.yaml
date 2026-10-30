@@ -1,0 +1,11 @@
+# Banco do servidor central (SQLite), lido pelo plugin frser-sqlite-datasource
+apiVersion: 1
+datasources:
+  - name: Porteiro
+    type: frser-sqlite-datasource
+    uid: porteiro-sqlite
+    access: proxy
+    isDefault: true
+    editable: false
+    jsonData:
+      path: /dados/central.sqlite3
