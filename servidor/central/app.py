@@ -40,7 +40,7 @@ def criar_app(cfg: Config | None = None, ponte=None, extrator=None):
         estado["extrator"] = extrator or Extrator()
         if ponte is None:
             from .mqtt import Ponte
-            estado["ponte"] = Ponte(c, estado["banco"])
+            estado["ponte"] = Ponte(c, estado["banco"], estado["fotos"])
             estado["ponte"].iniciar()
         else:
             estado["ponte"] = ponte

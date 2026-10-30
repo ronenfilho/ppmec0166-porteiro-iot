@@ -9,6 +9,9 @@ Assina:
   porteiro/eventos            {ts, metodo:"face", pessoa_id, similaridade, resultado, num_pessoas, latencia_ms, no}
   porteiro/rfid/leitura       {ts, uid, no}
   porteiro/+/status           {online, versao, ...} e LWT
+  porteiro/cadastros/novo     cadastro feito na página de um nó: {nome, emb, foto, id_local, consentimento, no}.
+                              O servidor grava (origem "s3"), atribui o id global e republica o retido com origem_no e
+                              id_local, para o nó só mapear o id em vez de cadastrar de novo
   porteiro/cadastros/+        só para limpar retidos órfãos (cadastro que não existe mais no banco)
 """
 import base64
@@ -19,18 +22,21 @@ import time
 
 import paho.mqtt.client as mqtt
 
+from .fotos import reencodar
+
 log = logging.getLogger("central.mqtt")
 TIPOS_NO = {"porteiro-s3": "s3", "gateway": "gateway", "atuador": "c3", "porta-c3": "c3"}
+VERSAO_S3 = "mfn_s8_v1/esp-dl-3.3.13/s3"  # embedding calculado na própria placa
 
 
-def payload_cadastro(pid, nome, vetor: bytes, versao):
+def payload_cadastro(pid, nome, vetor: bytes, versao, **extra):
     return json.dumps({"id": pid, "nome": nome, "versao_modelo": versao,
-                       "emb": base64.b64encode(vetor).decode()}, ensure_ascii=False)
+                       "emb": base64.b64encode(vetor).decode()} | extra, ensure_ascii=False)
 
 
 class Ponte:
-    def __init__(self, cfg, banco):
-        self.cfg, self.banco = cfg, banco
+    def __init__(self, cfg, banco, fotos=None):
+        self.cfg, self.banco, self.fotos = cfg, banco, fotos
         self.conectado = False
         c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="servidor-central")
         c.username_pw_set(cfg.mqtt_usuario, cfg.mqtt_senha)
@@ -42,6 +48,7 @@ class Ponte:
         c.message_callback_add("porteiro/eventos", self._evento)
         c.message_callback_add("porteiro/rfid/leitura", self._rfid)
         c.message_callback_add("porteiro/+/status", self._status)
+        c.message_callback_add("porteiro/cadastros/novo", self._novo)
         c.message_callback_add("porteiro/cadastros/+", self._retido)
         c.reconnect_delay_set(1, 30)
         self.c = c
@@ -56,8 +63,9 @@ class Ponte:
         self.c.disconnect()
 
     # --- publicação ----------------------------------------------------------------------------------------------
-    def publicar_cadastro(self, pid, nome, vetor, versao):
-        self.c.publish(f"porteiro/cadastros/{pid}", payload_cadastro(pid, nome, vetor, versao), qos=1, retain=True)
+    def publicar_cadastro(self, pid, nome, vetor, versao, **extra):
+        self.c.publish(f"porteiro/cadastros/{pid}", payload_cadastro(pid, nome, vetor, versao, **extra), qos=1,
+                       retain=True)
 
     def remover_cadastro(self, pid):
         self.c.publish(f"porteiro/cadastros/{pid}", b"", qos=1, retain=True)
@@ -97,6 +105,26 @@ class Ponte:
         if not self.banco.pessoa(pid):
             log.info("limpando retido órfão %s", msg.topic)
             self.c.publish(msg.topic, b"", qos=1, retain=True)
+
+    def _novo(self, _c, _ud, msg):
+        """Cadastro feito na página do S3 (fluxo 2 do backlog): o banco do servidor continua sendo a fonte da verdade."""
+        try:
+            d = json.loads(msg.payload)
+            nome, no, id_local = str(d["nome"]).strip(), d.get("no", "porteiro-s3"), int(d["id_local"])
+            if not d.get("consentimento"):
+                log.warning("cadastro de %s recusado: sem consentimento", no)
+                return
+            vetor = base64.b64decode(d["emb"])
+            if len(vetor) != 512 * 4 or not nome:
+                log.warning("cadastro de %s inválido", no)
+                return
+            jpeg = reencodar(base64.b64decode(d["foto"]))
+            arquivo, sha = self.fotos.guardar(jpeg)
+            pid = self.banco.criar_pessoa(nome, arquivo, sha, vetor, VERSAO_S3, origem="s3")
+            log.info("cadastro do nó %s (local %d) gravado como id %d: %s", no, id_local, pid, nome)
+            self.publicar_cadastro(pid, nome, vetor, VERSAO_S3, origem_no=no, id_local=id_local)
+        except Exception:
+            log.exception("cadastro novo inválido (%d bytes)", len(msg.payload))
 
     def _evento(self, _c, _ud, msg):
         try:

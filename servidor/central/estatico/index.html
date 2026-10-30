@@ -162,7 +162,7 @@ async function carregar() {
       <img src="api/pessoas/${x.id}/foto" alt="Foto de ${esc(x.nome)}" loading="lazy">
       <div class="info">
         <div class="nome">${esc(x.nome)}</div>
-        <div class="suave">id ${x.id}${x.tags ? " · tag " + esc(x.tags) : ""}</div>
+        <div class="suave">id ${x.id}${x.origem === "s3" ? " · cadastrado no porteiro" : ""}${x.tags ? " · tag " + esc(x.tags) : ""}</div>
         <div class="suave">último acesso: ${hora(x.ultimo_acesso)}</div>
         <div class="acoes">
           <button class="leve" onclick="tag(${x.id})">+ tag</button>

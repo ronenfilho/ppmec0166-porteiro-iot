@@ -16,3 +16,8 @@ void sinc_start();                                     // chamar depois que a re
 void sinc_publicar_consulta(const ConsultaResultado &r); // chamado pelo POST /api/consulta
 bool sinc_conectado();
 int sinc_id_servidor(int id_local);                    // -1 se o cadastro é só local
+// Cadastro feito na página deste nó: publica em porteiro/cadastros/novo (nome, embedding, foto, id local). O servidor
+// grava, atribui o id global e devolve o retido com origem_no e id_local, que aqui só é mapeado (não duplica).
+// Enfileirado com QoS 1: se o broker estiver fora, segue quando reconectar.
+void sinc_publicar_cadastro_local(int id_local, const std::string &nome, const float *emb, const uint8_t *jpeg,
+                                  size_t len);

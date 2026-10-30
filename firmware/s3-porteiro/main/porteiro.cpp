@@ -147,6 +147,7 @@ esp_err_t cadastrar(const uint8_t *jpeg, size_t len, const std::string &nome, Ca
     }
     out.id = id;
     out.nome = nome;
+    out.emb.assign((const float *)feat->data, (const float *)feat->data + feat->get_size());
     ESP_LOGI(TAG, "cadastrado id=%d nome=%s (base: %d)", out.id, nome.c_str(), galeria::quantidade());
     return ESP_OK;
 }

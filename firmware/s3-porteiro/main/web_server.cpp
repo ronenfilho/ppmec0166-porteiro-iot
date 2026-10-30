@@ -220,6 +220,11 @@ esp_err_t post_cadastro(httpd_req_t *req)
     if (!query_param(req, "nome", nome) || nome.empty() || nome.size() > 60 || nome.find(';') != std::string::npos) {
         return erro_json(req, "400 Bad Request", "informe ?nome= (ate 60 caracteres, sem ';')");
     }
+    std::string consentimento;
+    if (!query_param(req, "consentimento", consentimento) || consentimento != "1") {
+        // LGPD: a foto vai para o servidor central (cifrada) e o vetor biométrico fica nos dispositivos
+        return erro_json(req, "400 Bad Request", "o cadastro exige o consentimento da pessoa (?consentimento=1)");
+    }
     size_t len;
     uint8_t *jpeg = receber_jpeg(req, len);
     if (!jpeg) {
@@ -228,6 +233,9 @@ esp_err_t post_cadastro(httpd_req_t *req)
     Cadastro c;
     std::string erro;
     esp_err_t ret = porteiro::cadastrar(jpeg, len, nome, c, erro);
+    if (ret == ESP_OK) {
+        sinc_publicar_cadastro_local(c.id, c.nome, c.emb.data(), jpeg, len);
+    }
     heap_caps_free(jpeg);
     if (ret == ESP_ERR_NO_MEM) {
         return erro_json(req, "507 Insufficient Storage", erro.c_str());

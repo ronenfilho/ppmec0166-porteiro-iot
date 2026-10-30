@@ -101,6 +101,7 @@ class Banco:
     def listar_pessoas(self):
         return self._todos("""
             SELECT p.id, p.nome, p.ativo, p.criado_em, p.consentimento_em,
+                   (SELECT origem FROM embeddings e WHERE e.pessoa_id = p.id LIMIT 1) AS origem,
                    (SELECT group_concat(uid) FROM tags_rfid t WHERE t.pessoa_id = p.id AND t.ativa) AS tags,
                    (SELECT max(ts) FROM eventos e WHERE e.pessoa_id = p.id) AS ultimo_acesso
             FROM pessoas p ORDER BY p.id""")

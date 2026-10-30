@@ -27,6 +27,10 @@ FastAPI + SQLite + ponte MQTT, em Docker no servidor (`porteiro-central`, `--net
 - **Republicação:** todos os cadastros são republicados ao conectar, e retidos órfãos são limpos.
 - **RFID:** decisão em `porteiro/rfid/decisao`, lista de tags autorizadas retida em `porteiro/rfid/autorizadas`, e `ABRIR` em `porteiro/porta/comando` a cada acesso liberado.
 - **Registro:** assina `porteiro/eventos`, `porteiro/rfid/leitura` e `porteiro/+/status` e grava no banco.
+- **Cadastro feito no S3:** chega por `porteiro/cadastros/novo` com nome, embedding, foto, `id_local` e consentimento.
+  - O servidor grava com origem `s3`.
+  - Depois republica o retido com `origem_no` e `id_local`, e o nó de origem só mapeia o id global.
+  - O broker aceita mensagens de até 400 KB por causa da foto.
 
 Antes de cadastrar, o servidor compara a foto com a galeria. Se a pessoa parecer já cadastrada (cosseno ≥ 0,50), devolve 409, e o cadastro só segue com `forcar=true`.
 

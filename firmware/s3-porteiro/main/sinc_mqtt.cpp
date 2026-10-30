@@ -163,19 +163,35 @@ void excluir_local(int srv)
 
 void aplicar_cadastro(int srv, const char *payload, int len)
 {
-    uint32_t crc = esp_rom_crc32_le(0, (const uint8_t *)payload, len);
-    {
-        Trava t;
-        auto it = s_mapa.find(srv);
-        if (it != s_mapa.end() && it->second.crc == crc && porteiro::existe(it->second.local)) {
-            return; // mesmo retido de sempre (reconexão): nada a fazer
-        }
-    }
     cJSON *j = cJSON_ParseWithLength(payload, len);
     const cJSON *nome = cJSON_GetObjectItem(j, "nome"), *emb = cJSON_GetObjectItem(j, "emb"),
                 *versao = cJSON_GetObjectItem(j, "versao_modelo");
     if (!cJSON_IsString(nome) || !cJSON_IsString(emb) || !cJSON_IsString(versao)) {
         ESP_LOGW(TAG, "cadastro %d invalido", srv);
+        cJSON_Delete(j);
+        return;
+    }
+    // CRC só do nome e do vetor: o mesmo cadastro republicado (reconexão, reinício do servidor) não regrava a flash
+    uint32_t crc = esp_rom_crc32_le(0, (const uint8_t *)nome->valuestring, strlen(nome->valuestring));
+    crc = esp_rom_crc32_le(crc, (const uint8_t *)emb->valuestring, strlen(emb->valuestring));
+    {
+        Trava t;
+        auto it = s_mapa.find(srv);
+        if (it != s_mapa.end() && it->second.crc == crc && porteiro::existe(it->second.local)) {
+            cJSON_Delete(j);
+            return;
+        }
+    }
+    // cadastro que nasceu aqui (página deste nó): já está na galeria, só falta ligar ao id do servidor
+    const cJSON *origem = cJSON_GetObjectItem(j, "origem_no"), *id_local = cJSON_GetObjectItem(j, "id_local");
+    if (cJSON_IsString(origem) && strcmp(origem->valuestring, NO) == 0 && cJSON_IsNumber(id_local) &&
+        porteiro::existe(id_local->valueint) && sinc_id_servidor(id_local->valueint) < 0) {
+        {
+            Trava t;
+            s_mapa[srv] = {id_local->valueint, crc};
+            salvar_mapa();
+        }
+        ESP_LOGI(TAG, "cadastro local %d confirmado pelo servidor como id=%d", id_local->valueint, srv);
         cJSON_Delete(j);
         return;
     }
@@ -379,6 +395,39 @@ int sinc_id_servidor(int id_local)
         }
     }
     return -1;
+}
+
+void sinc_publicar_cadastro_local(int id_local, const std::string &nome, const float *emb, const uint8_t *jpeg,
+                                  size_t len)
+{
+    if (!s_cli) {
+        return; // sem rede do servidor (só o AP próprio): o cadastro fica só local
+    }
+    size_t n_emb = 0, n_foto = 0;
+    mbedtls_base64_encode(nullptr, 0, &n_emb, (const unsigned char *)emb, DIM * sizeof(float));
+    mbedtls_base64_encode(nullptr, 0, &n_foto, jpeg, len);
+    auto *b_emb = (unsigned char *)heap_caps_malloc(n_emb, MALLOC_CAP_SPIRAM);
+    auto *b_foto = (unsigned char *)heap_caps_malloc(n_foto, MALLOC_CAP_SPIRAM);
+    if (b_emb && b_foto && mbedtls_base64_encode(b_emb, n_emb, &n_emb, (const unsigned char *)emb, DIM * 4) == 0 &&
+        mbedtls_base64_encode(b_foto, n_foto, &n_foto, jpeg, len) == 0) {
+        cJSON *j = cJSON_CreateObject();
+        cJSON_AddStringToObject(j, "nome", nome.c_str());
+        cJSON_AddStringToObject(j, "no", NO);
+        cJSON_AddNumberToObject(j, "id_local", id_local);
+        cJSON_AddBoolToObject(j, "consentimento", true); // o POST /api/cadastro só chega aqui com consentimento=1
+        cJSON_AddStringToObject(j, "emb", (const char *)b_emb);
+        cJSON_AddStringToObject(j, "foto", (const char *)b_foto);
+        char *txt = cJSON_PrintUnformatted(j);
+        cJSON_Delete(j);
+        if (txt) {
+            enviar("porteiro/cadastros/novo", txt, false);
+            ESP_LOGI(TAG, "cadastro local %d (%s) enviado ao servidor (%u B)", id_local, nome.c_str(),
+                     (unsigned)strlen(txt));
+            free(txt);
+        }
+    }
+    heap_caps_free(b_emb);
+    heap_caps_free(b_foto);
 }
 
 void sinc_publicar_consulta(const ConsultaResultado &r)

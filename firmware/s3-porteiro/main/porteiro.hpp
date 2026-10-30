@@ -52,6 +52,7 @@ struct ExtracaoResultado {
 struct Cadastro {
     int id;
     std::string nome;
+    std::vector<float> emb; // preenchido só no cadastro por foto (vai ao servidor central)
 };
 
 namespace porteiro {

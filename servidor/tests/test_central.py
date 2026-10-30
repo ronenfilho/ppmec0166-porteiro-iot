@@ -146,6 +146,27 @@ def test_ponte_rfid_e_eventos(tmp_path):
     assert banco.listar_nos()[0]["online"] == 1
 
 
+def test_cadastro_vindo_do_s3(tmp_path):
+    from central.fotos import Fotos
+    banco = Banco(tmp_path / "b.sqlite3")
+    ponte = Ponte(cfg(tmp_path), banco, Fotos(tmp_path / "fotos", Fernet.generate_key()))
+    ponte.c = ClienteFalso()
+    v = np.random.default_rng(0).standard_normal(512).astype("<f4")
+    d = {"nome": "Bia", "no": "porteiro-s3", "id_local": 851, "consentimento": True,
+         "emb": base64.b64encode(v.tobytes()).decode(), "foto": base64.b64encode(foto("George_W_Bush")).decode()}
+    sem = SimpleNamespace(topic="porteiro/cadastros/novo", payload=json.dumps(d | {"consentimento": False}).encode(),
+                          retain=False)
+    ponte._novo(None, None, sem)
+    assert banco.listar_pessoas() == []
+    ponte._novo(None, None, SimpleNamespace(topic="porteiro/cadastros/novo", payload=json.dumps(d).encode(), retain=False))
+    p = banco.listar_pessoas()
+    assert len(p) == 1 and p[0]["nome"] == "Bia" and p[0]["origem"] == "s3"
+    t, payload, retido = ponte.c.pub[-1]
+    r = json.loads(payload)
+    assert t == f"porteiro/cadastros/{p[0]['id']}" and retido and r["id_local"] == 851 and r["origem_no"] == "porteiro-s3"
+    assert np.array_equal(np.frombuffer(base64.b64decode(r["emb"]), "<f4"), v)
+
+
 def test_payload_do_contrato():
     from central.mqtt import payload_cadastro
     v = np.arange(512, dtype="<f4")

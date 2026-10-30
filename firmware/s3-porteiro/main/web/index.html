@@ -81,7 +81,8 @@
 <section id="cadastro">
   <input id="nome" type="text" placeholder="Nome da pessoa" maxlength="60" autocomplete="off">
   <input id="token" type="password" placeholder="Token de administrador">
-  <p class="mut">Uma pessoa por foto, de frente. Cadastre 3 a 5 fotos por pessoa, com consentimento. Só o embedding (vetor numérico) é guardado.</p>
+  <p class="mut">Uma pessoa por foto, de frente. O vetor biométrico fica neste porteiro; a foto e o vetor vão, cifrados, para o servidor central, que é a base oficial e pode excluí-los.</p>
+  <label class="mut"><input id="consentimento" type="checkbox"> A pessoa leu e consente com o uso da sua imagem para controle de acesso.</label>
   <label class="btn" for="fCadastro">📷 Tirar foto e cadastrar</label>
   <input id="fCadastro" type="file" accept="image/*" capture="user">
   <div class="msg" id="mCadastro"></div>
@@ -188,10 +189,11 @@ $('fCadastro').onchange = async (ev) => {
   const file = ev.target.files[0]; ev.target.value = ''; if (!file) return;
   const nome = $('nome').value.trim();
   if (!nome) { $('mCadastro').textContent = 'Informe o nome antes da foto.'; $('mCadastro').className = 'msg no'; return; }
+  if (!$('consentimento').checked) { $('mCadastro').textContent = 'Marque o consentimento antes da foto.'; $('mCadastro').className = 'msg no'; return; }
   $('mCadastro').textContent = 'Cadastrando…'; $('mCadastro').className = 'msg';
   try {
     const { blob } = await reduzir(file);
-    const res = await enviar('/api/cadastro?nome=' + encodeURIComponent(nome), blob, { 'X-Admin-Token': $('token').value });
+    const res = await enviar('/api/cadastro?consentimento=1&nome=' + encodeURIComponent(nome), blob, { 'X-Admin-Token': $('token').value });
     $('mCadastro').textContent = `Cadastrado: ${res.nome} (id ${res.id}).`; $('mCadastro').className = 'msg ok';
   } catch (e) { $('mCadastro').textContent = 'Erro: ' + e.message; $('mCadastro').className = 'msg no'; }
 };
