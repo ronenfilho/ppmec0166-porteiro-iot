@@ -3,15 +3,22 @@
 Segue o código do ESP-DL 3.3 usado no firmware (managed_components): detector MSR (160x120) + MNP (48x48),
 redimensionamento e warp por vizinho mais próximo, alinhamento de similaridade (Umeyama) com o gabarito
 112x112 e MobileFaceNet int8. Entrada em BGR (rgb_swap=true), como no ImagePreprocessor do ESP-DL.
+
+Executores (backend):
+- "onnx" (padrão no servidor): ONNX Runtime com os modelos/*.onnx exportados por x2/exportar_onnx.py. Só precisa de
+  numpy, pillow, flatbuffers e onnxruntime. É a variante P4 do X2 (docs/protocolo-experimentos.md).
+- "torch": o executor int8 do mfn_esp.py (variante P1), que precisa do PyTorch.
 """
 from pathlib import Path
 
 import numpy as np
-import torch
-
-from mfn_esp import GABARITO_ESP, MFNEsp, ModeloEsp
 
 DET = Path(__file__).resolve().parents[1] / "modelos"
+MFN = DET / "human_face_feat_mfn_s8_v1.espdl"
+
+# gabarito do ESP-DL, na ordem do detector MNP: olho esq., canto esq. da boca, nariz, olho dir., canto dir. da boca
+GABARITO_ESP = np.array([[38.2946, 51.6963], [41.5493, 92.3655], [56.0252, 71.7366],
+                         [73.5318, 51.5014], [70.7299, 92.2041]], np.float32)
 MSR_ESTAGIOS = [(8, 8, 9, 9, [(16, 16), (32, 32)]), (16, 16, 9, 9, [(64, 64), (128, 128)])]
 MNP_ANCORA = (48, 48)
 
@@ -19,7 +26,12 @@ MNP_ANCORA = (48, 48)
 def _quant_entrada(img_bgr, media, desvio, exp):
     v = (img_bgr.astype(np.float32) - media) / desvio
     q = np.clip(np.round(v * 2.0 ** -exp), -128, 127) * 2.0 ** exp
-    return torch.from_numpy(q[None].astype(np.float32))
+    return q[None].astype(np.float32)
+
+
+def _np(t):
+    """Saída do executor como array numpy (o executor em PyTorch devolve tensores)."""
+    return t.numpy() if hasattr(t, "numpy") else np.asarray(t)
 
 
 def _redim(img, dst_w, dst_h, area=None):
@@ -73,14 +85,17 @@ def umeyama(src, dst):
 
 
 class PipelineEsp:
-    def __init__(self, msr_thr=0.5, mnp_thr=0.5, nms_thr=0.5, modelos=None):
-        """modelos: (msr, mnp, mfn) já construídos, para trocar o executor (ex.: ONNX Runtime no X2)."""
+    def __init__(self, msr_thr=0.5, mnp_thr=0.5, nms_thr=0.5, modelos=None, backend="onnx"):
+        """modelos: (msr, mnp, mfn) já construídos (ex.: variantes do X2); senão, monta pelo backend."""
+        nomes = [DET / "human_face_detect_msr_s8_v1.espdl", DET / "human_face_detect_mnp_s8_v1.espdl", MFN]
         if modelos:
             self.msr, self.mnp, self.mfn = modelos
+        elif backend == "onnx":
+            from onnx_rt import ModeloOnnxRT
+            self.msr, self.mnp, self.mfn = (ModeloOnnxRT(n) for n in nomes)
         else:
-            self.msr = ModeloEsp(DET / "human_face_detect_msr_s8_v1.espdl")
-            self.mnp = ModeloEsp(DET / "human_face_detect_mnp_s8_v1.espdl")
-            self.mfn = MFNEsp()
+            from mfn_esp import MFNEsp, ModeloEsp
+            self.msr, self.mnp, self.mfn = ModeloEsp(nomes[0]), ModeloEsp(nomes[1]), MFNEsp(nomes[2])
         self.msr_thr, self.mnp_thr, self.nms_thr = msr_thr, mnp_thr, nms_thr
 
     def detectar(self, rgb):
@@ -90,7 +105,7 @@ class PipelineEsp:
         o = self.msr.saidas(_quant_entrada(x, 0.0, 1.0, self.msr.expoente("input")))
         cand = []
         for k, (sy, sx, oy, ox, ancoras) in enumerate(MSR_ESTAGIOS):
-            sc, bx = o[f"score{k}"][0].numpy(), o[f"box{k}"][0].numpy()
+            sc, bx = _np(o[f"score{k}"])[0], _np(o[f"box{k}"])[0]
             limiar = np.log(self.msr_thr / (1 - self.msr_thr))
             h, w = sc.shape[:2]
             for yy in range(h):
@@ -112,11 +127,11 @@ class PipelineEsp:
             area = [int(np.clip(v, 0, m - 1)) for v, m in zip((x0, y0, x0 + lado, y0 + lado), (W, H, W, H))]
             crop, ix2, iy2 = _redim(bgr, 48, 48, area)
             o = self.mnp.saidas(_quant_entrada(crop, 0.0, 1.0, self.mnp.expoente("input")))
-            sc = o["score"][0, 0, 0].numpy()
+            sc = _np(o["score"])[0, 0, 0]
             p = 1.0 / np.exp(sc - sc.max()).sum()
             if p <= self.mnp_thr:
                 continue
-            bx, lm = o["box"][0, 0, 0].numpy(), o["landmark"][0, 0, 0].numpy()
+            bx, lm = _np(o["box"])[0, 0, 0], _np(o["landmark"])[0, 0, 0]
             aw, ah = MNP_ANCORA
             caixa = [int(aw * bx[0] * ix2 + area[0]), int(ah * bx[1] * iy2 + area[1]),
                      int((aw * bx[2] + aw) * ix2 + area[0]), int((ah * bx[3] + ah) * iy2 + area[1])]
@@ -145,12 +160,12 @@ class PipelineEsp:
         return _quant_entrada(self.alinhar(rgb, kp), 127.5, 127.5, self.mfn.expoente("input"))
 
     def embedding(self, rgb, kp):
-        e = self.mfn(self.entrada_mfn(rgb, kp))[0].numpy()
+        e = _np(self.mfn(self.entrada_mfn(rgb, kp)))[0]
         return e / np.linalg.norm(e)
 
     def embeddings_lote(self, entradas):
-        """Rede em lote: entradas = lista de tensores (1, 112, 112, 3) de entrada_mfn."""
-        e = self.mfn(torch.cat(entradas)).numpy()
+        """Rede em lote: entradas = lista de arrays (1, 112, 112, 3) de entrada_mfn."""
+        e = _np(self.mfn(np.concatenate(entradas)))
         return e / np.linalg.norm(e, axis=1, keepdims=True)
 
     def __call__(self, rgb):

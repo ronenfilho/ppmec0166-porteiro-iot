@@ -14,9 +14,6 @@ from ler_espdl import carregar, grafo
 
 MODELO = Path(__file__).resolve().parents[1] / "modelos/human_face_feat_mfn_s8_v1.espdl"
 
-# gabarito do ESP-DL, na ordem do detector MNP: olho esq., canto esq. da boca, nariz, olho dir., canto dir. da boca
-GABARITO_ESP = np.array([[38.2946, 51.6963], [41.5493, 92.3655], [56.0252, 71.7366],
-                         [73.5318, 51.5014], [70.7299, 92.2041]], np.float32)
 
 
 def filtro_oihw(w, grupo):
@@ -61,7 +58,8 @@ class ModeloEsp:
 
     @torch.no_grad()
     def saidas(self, x):
-        """x: tensor float NHWC já normalizado. Devolve {nome da saída: tensor float NHWC}."""
+        """x: tensor ou array float NHWC já normalizado. Devolve {nome da saída: tensor float NHWC}."""
+        x = torch.as_tensor(x)
         t = {self.ent[0]: quant(x, self.exps[self.ent[0]][0]) if self.int8 else x}
         for n in self.nos:
             op, a = n["op"], [t.get(e, self.p.get(e)) for e in n["ent"]]
@@ -93,5 +91,6 @@ class ModeloEsp:
 
 class MFNEsp(ModeloEsp):
     def __call__(self, x):
-        """x: tensor float (N, 112, 112, 3) já normalizado em [-1, 1]. Devolve (N, 512) sem normalizar."""
+        """x: tensor ou array float (N, 112, 112, 3) já normalizado em [-1, 1]. Devolve (N, 512) sem normalizar."""
+        x = torch.as_tensor(x)
         return self.saidas(x)[self.sai[0]].reshape(x.shape[0], -1)

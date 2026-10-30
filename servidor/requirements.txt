@@ -1,7 +1,5 @@
+# Servidor (produção): pipeline com ONNX Runtime, sem PyTorch
 numpy
 pillow
 flatbuffers
-onnx
 onnxruntime
---extra-index-url https://download.pytorch.org/whl/cpu
-torch

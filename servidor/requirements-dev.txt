@@ -1,0 +1,5 @@
+# Desenvolvimento e experimentos (X1/X2): executor int8 em PyTorch e exportação dos .onnx
+-r requirements.txt
+onnx
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch

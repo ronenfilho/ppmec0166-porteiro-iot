@@ -99,12 +99,12 @@ class ModeloOnnx:
         return self.exps[nome][0]
 
     def saidas(self, x):
-        """x: tensor NHWC (como o ModeloEsp); devolve {saída: tensor NHWC}."""
-        xn = np.ascontiguousarray(x.numpy().transpose(0, 3, 1, 2))
+        """x: array ou tensor NHWC (como o ModeloEsp); devolve {saída: array NHWC}."""
+        xn = np.ascontiguousarray(np.asarray(x, np.float32).transpose(0, 3, 1, 2))
         r = self.sess.run(self.sai, {self.ent[0]: xn})
-        return {k: torch.from_numpy(v.transpose(0, 2, 3, 1).copy()) for k, v in zip(self.sai, r)}
+        return {k: v.transpose(0, 2, 3, 1) for k, v in zip(self.sai, r)}
 
 
 class MFNOnnx(ModeloOnnx):
     def __call__(self, x):
-        return self.saidas(x)[self.sai[0]].reshape(x.shape[0], -1)
+        return self.saidas(x)[self.sai[0]].reshape(len(x), -1)

@@ -29,7 +29,7 @@ from PIL import Image
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI.parent / "s1"))
 sys.path.insert(0, str(AQUI))
-from pipeline_esp import DET, PipelineEsp  # noqa: E402
+from pipeline_esp import DET, PipelineEsp, _np  # noqa: E402
 from s1_avaliacao import avaliar, preparar_jpeg, rosto_central  # noqa: E402
 
 VARIANTES = ["P1", "P2", "P3", "P4", "P4L", "P5"]
@@ -38,7 +38,7 @@ LOTE = 32
 
 def construir(v):
     if v in ("P1", "P2"):
-        return PipelineEsp()
+        return PipelineEsp(backend="torch")
     if v == "P3":
         from mfn_esp import MFNEsp, ModeloEsp
         return PipelineEsp(modelos=(ModeloEsp(DET / "human_face_detect_msr_s8_v1.espdl", int8=False),
@@ -111,7 +111,7 @@ def rodar(v, args):
             if len(pend) == LOTE:
                 fechar_lote()
         else:
-            e = pl.mfn(x)[0].numpy()
+            e = _np(pl.mfn(x))[0]
             etapas["rede"].append(time.perf_counter() - t3)
             G.append(e / np.linalg.norm(e))
             G_esp.append(e_esp)
