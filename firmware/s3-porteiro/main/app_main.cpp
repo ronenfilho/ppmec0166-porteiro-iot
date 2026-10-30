@@ -12,6 +12,7 @@
 #include "nvs_flash.h"
 #include "porteiro.hpp"
 #include "secrets.h"
+#include "sinc_mqtt.hpp"
 #include "web_server.hpp"
 
 static const char *TAG = "s3_porteiro";
@@ -50,6 +51,9 @@ extern "C" void app_main(void)
         wifi_connect_ap(AP_SSID, AP_PASSWORD);
     }
     ESP_ERROR_CHECK(web_server_start());
+    if (sta_ok) {
+        sinc_start(); // servidor central (cadastros e eventos por MQTT); só faz sentido com a rede que alcança o broker
+    }
 
     // Nome fixo na rede local (mDNS): http://porteiro.local, nas duas redes.
     if (mdns_init() == ESP_OK) {

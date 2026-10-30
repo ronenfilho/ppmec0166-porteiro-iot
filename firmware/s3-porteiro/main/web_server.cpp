@@ -8,6 +8,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "porteiro.hpp"
+#include "sinc_mqtt.hpp"
 #include "secrets.h"
 #include <cstdlib>
 #include <cstring>
@@ -203,6 +204,7 @@ esp_err_t post_consulta(httpd_req_t *req)
     cJSON_AddNumberToObject(j, "bytes_jpeg", len);
     add_memoria(j);
 
+    sinc_publicar_consulta(r);
     ESP_LOGI(TAG, "consulta %dx%d %u B: %d pessoas, %d rostos (%d reconhecidos) em %.0f ms", r.largura, r.altura,
              (unsigned)len, (int)r.pessoas.size(), (int)r.rostos.size(), reconhecidos, r.tempos.total_ms);
     return enviar_json(req, j);

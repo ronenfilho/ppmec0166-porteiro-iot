@@ -175,6 +175,32 @@ esp_err_t extrair(const uint8_t *jpeg, size_t len, ExtracaoResultado &out)
     return ESP_OK;
 }
 
+esp_err_t cadastrar_embedding(const float *emb, const std::string &nome, int &id, std::string &erro)
+{
+    Lock lock;
+    if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < CONFIG_PORTEIRO_RESERVA_PSRAM_KB * 1024 ||
+        heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < CONFIG_PORTEIRO_RESERVA_INTERNA_KB * 1024) {
+        erro = "base cheia: memoria insuficiente para novos cadastros";
+        return ESP_ERR_NO_MEM;
+    }
+    esp_err_t ret = galeria::cadastrar(emb, nome, id);
+    if (ret != ESP_OK) {
+        erro = ret == ESP_ERR_NO_MEM ? "base cheia: memoria insuficiente para novos cadastros" : "falha ao gravar a base";
+    }
+    return ret;
+}
+
+bool existe(int id)
+{
+    Lock lock;
+    for (const auto &[i, nome] : galeria::listar()) {
+        if (i == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::vector<Cadastro> listar()
 {
     Lock lock;

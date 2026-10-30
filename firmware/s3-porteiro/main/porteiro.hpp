@@ -69,6 +69,11 @@ esp_err_t cadastrar(const uint8_t *jpeg, size_t len, const std::string &nome, Ca
 // Detecta os rostos e devolve o embedding de cada um, sem consultar nem alterar a base.
 esp_err_t extrair(const uint8_t *jpeg, size_t len, ExtracaoResultado &out);
 
+// Cadastro de um embedding já pronto (512 floats, vindo do servidor central por MQTT), com a mesma guarda de memória
+// do cadastro por foto. Devolve o id local da galeria.
+esp_err_t cadastrar_embedding(const float *emb, const std::string &nome, int &id, std::string &erro);
+bool existe(int id);
+
 std::vector<Cadastro> listar();
 esp_err_t excluir(int id);
 esp_err_t excluir_todos();
