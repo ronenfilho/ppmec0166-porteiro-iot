@@ -24,7 +24,7 @@ Experimentos da etapa 0 do backlog da entrega: cadastro no servidor, embeddings 
 |---|---|---|---|
 | **A0** | **Simulador em PyTorch** dos `.espdl` do firmware, com o pipeline portado do ESP-DL (`servidor/s1/`) | Equivalente na decisão, não bit a bit | ✅ Feito em 29/out (ver resultados) |
 | **A0+** | A0 refinado: arredondamento igual ao `dl/base` do ESP-DL, mais os pontos do MNP devolvidos pela placa, para separar o detector do decodificador de JPEG | Fecha a maior parte da diferença que resta | A fazer |
-| **A1** | **ESP32-S3 dedicado, ligado por USB ao servidor**, como coprocessador de extração (canal `EMB?`) | Bit a bit por construção: mesmo chip, binário e bibliotecas | A fazer (exige uma segunda placa) |
+| **A1** | **ESP32-S3 dedicado, ligado por USB ao servidor**, como coprocessador de extração (canal `EMB?`) | Bit a bit por construção: mesmo chip, binário e bibliotecas | ⏹️ **Descartado** (30/out): não haverá uma segunda placa. O servidor usa o A0 com ONNX Runtime (P4) |
 | **A2** | **QEMU da Espressif emulando o ESP32-S3**, rodando o mesmo binário de extração no servidor | Bit a bit, se o QEMU emular as instruções vetoriais (PIE) do S3 e a PSRAM | ❌ **Reprovado** (30/out): nenhuma das 30 fotos saiu bit a bit, e o cosseno mediano com a placa foi de 0,07. O erro já aparece na detecção, com caixas e pontos dezenas de pixels fora (ver nota) |
 | **A3** | **ESP-DL compilado para Linux** | — | ❌ **Inviável** (29/out): o carregador de modelos (`fbs_loader/lib/<chip>/libfbs_model.a`) e o decodificador de JPEG (`esp_new_jpeg/lib/<chip>/`) só existem como bibliotecas fechadas para os chips da Espressif. Só o código aritmético (`dl/base`) é aberto e entra no A0+ |
 
@@ -70,7 +70,7 @@ Experimentos da etapa 0 do backlog da entrega: cadastro no servidor, embeddings 
 |---|---|---|---|---|---|---|
 | A0 | não | 0,928 (0,874) | 0,794 / 0,22% | 0,788 / 0,25% | 96,2% (genuínas 94,1%) | 0,09 s (CPU do servidor) |
 | A0+ | | | | | | |
-| A1 | (precisa da 2ª placa) | | | | | ≈ 0,3 s na placa + USB |
+| A1 | descartado (sem 2ª placa) | | | | | |
 | A2 | 0 de 30 | 0,07 (mín −0,10) | não medido (reprovado) | — | — | 2,2 s (QEMU no Mac) |
 
 ## X2. Melhor forma de processar no servidor
