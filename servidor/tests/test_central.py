@@ -1,0 +1,153 @@
+"""Testes do servidor central (MVP). Usam fotos do LFW em ../dados/lfw (base pública, fora do Git).
+
+Rodar: cd servidor && .venv/bin/python -m pytest tests -q
+"""
+import base64
+import io
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from central.app import criar_app  # noqa: E402
+from central.banco import Banco  # noqa: E402
+from central.config import Config  # noqa: E402
+from central.mqtt import Ponte  # noqa: E402
+
+LFW = Path(__file__).resolve().parents[2] / "dados" / "lfw"
+pytestmark = pytest.mark.skipif(not LFW.exists(), reason="LFW ausente (tools/avaliacao/baixar_dados.sh)")
+AUTH = ("admin", "teste")
+
+
+class PonteFalsa:
+    conectado = True
+
+    def __init__(self):
+        self.pub = []
+
+    def publicar_cadastro(self, pid, nome, vetor, versao):
+        self.pub.append(("cadastro", pid, nome, len(vetor), versao))
+
+    def remover_cadastro(self, pid):
+        self.pub.append(("remover", pid))
+
+    def publicar_autorizadas(self):
+        self.pub.append(("autorizadas",))
+
+
+def cfg(tmp_path):
+    return Config(dados=tmp_path, chave_fotos=Fernet.generate_key(), admin_usuario="admin", admin_senha="teste",
+                  mqtt_host="", mqtt_porta=0, mqtt_usuario="", mqtt_senha="", mqtt_ca=None, limiar=0.5)
+
+
+@pytest.fixture
+def cli(tmp_path):
+    ponte = PonteFalsa()
+    with TestClient(criar_app(cfg(tmp_path), ponte=ponte)) as c:
+        c.ponte = ponte
+        yield c
+
+
+def foto(nome, i=1):
+    return (LFW / nome / f"{nome}_{i:04d}.jpg").read_bytes()
+
+
+def cadastrar(cli, nome, dados, **extra):
+    campos = {"nome": nome.replace("_", " "), "consentimento": "true"} | extra
+    return cli.post("/api/pessoas", data=campos, files={"foto": ("f.jpg", dados, "image/jpeg")}, auth=AUTH)
+
+
+def test_exige_login(cli):
+    assert cli.get("/api/pessoas").status_code == 401
+    assert cli.get("/api/pessoas", auth=("admin", "errada")).status_code == 401
+    assert cli.get("/api/saude").status_code == 200
+
+
+def test_cadastro_publica_e_cifra_a_foto(cli, tmp_path):
+    r = cadastrar(cli, "George_W_Bush", foto("George_W_Bush"))
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    assert ("cadastro", pid, "George W Bush", 512 * 4, r.json()["versao_modelo"]) in cli.ponte.pub
+    arqs = list((tmp_path / "fotos").iterdir())
+    assert len(arqs) == 1 and not arqs[0].read_bytes().startswith(b"\xff\xd8")  # cifrada em repouso
+    img = cli.get(f"/api/pessoas/{pid}/foto", auth=AUTH)
+    assert img.status_code == 200 and img.content.startswith(b"\xff\xd8")
+
+
+def test_recusas(cli):
+    assert cadastrar(cli, "Sem", foto("George_W_Bush"), consentimento="false").status_code == 422
+    vazio = io.BytesIO()
+    Image.new("RGB", (320, 240), (128, 128, 128)).save(vazio, "JPEG")
+    r = cadastrar(cli, "Ninguem", vazio.getvalue())
+    assert r.status_code == 422 and "nenhum rosto" in r.json()["detail"]
+    assert cadastrar(cli, "Lixo", b"nao e imagem").status_code == 422
+
+
+def test_duplicata_e_forcar(cli):
+    assert cadastrar(cli, "Colin_Powell", foto("Colin_Powell", 1)).status_code == 201
+    r = cadastrar(cli, "Outro nome", foto("Colin_Powell", 2))
+    assert r.status_code == 409 and r.json()["detail"]["similaridade"] >= 0.5
+    assert cadastrar(cli, "Outro nome", foto("Colin_Powell", 2), forcar="true").status_code == 201
+
+
+def test_exclusao_em_cascata_anonimiza_eventos(cli, tmp_path):
+    pid = cadastrar(cli, "Tony_Blair", foto("Tony_Blair"), tag="04a1b2c3").json()["id"]
+    banco = Banco(tmp_path / "central.sqlite3")
+    banco.registrar_evento("face", "liberado", pessoa_id=pid, similaridade=0.8)
+    assert banco.dono_da_tag("04A1B2C3")["id"] == pid
+    assert cli.delete(f"/api/pessoas/{pid}", auth=AUTH).status_code == 200
+    assert ("remover", pid) in cli.ponte.pub
+    assert banco.dono_da_tag("04A1B2C3") is None
+    assert banco.listar_eventos()[0]["pessoa_id"] is None  # histórico mantido, sem a pessoa
+    assert not list((tmp_path / "fotos").iterdir())
+
+
+class ClienteFalso:
+    def __init__(self):
+        self.pub = []
+
+    def publish(self, topico, payload=None, qos=0, retain=False):
+        self.pub.append((topico, payload, retain))
+
+
+def test_ponte_rfid_e_eventos(tmp_path):
+    banco = Banco(tmp_path / "b.sqlite3")
+    pid = banco.criar_pessoa("Ana", "x.enc", "h", np.zeros(512, "<f4").tobytes(), "v")
+    banco.associar_tag("04A1B2C3", pid)
+    ponte = Ponte(cfg(tmp_path), banco)
+    ponte.c = ClienteFalso()
+    msg = lambda t, d, retain=False: SimpleNamespace(topic=t, payload=json.dumps(d).encode(), retain=retain)  # noqa: E731
+
+    ponte._rfid(None, None, msg("porteiro/rfid/leitura", {"uid": "04a1b2c3", "no": "gateway"}))
+    ponte._rfid(None, None, msg("porteiro/rfid/leitura", {"uid": "DEADBEEF", "no": "gateway"}))
+    dec = [json.loads(p) for t, p, _ in ponte.c.pub if t == "porteiro/rfid/decisao"]
+    assert [d["resultado"] for d in dec] == ["liberado", "negado"]
+    assert [t for t, *_ in ponte.c.pub].count("porteiro/porta/comando") == 1
+
+    ponte._evento(None, None, msg("porteiro/eventos", {"metodo": "face", "pessoa_id": pid, "similaridade": 0.71,
+                                                       "resultado": "liberado", "num_pessoas": 1}))
+    ev = banco.listar_eventos()
+    assert len(ev) == 3 and ev[0]["metodo"] == "face" and ev[0]["nome"] == "Ana"
+
+    # retido órfão (cadastro que não existe no banco) é limpo; o existente fica
+    ponte.c.pub.clear()
+    ponte._retido(None, None, msg("porteiro/cadastros/999", {"id": 999}, retain=True))
+    ponte._retido(None, None, msg(f"porteiro/cadastros/{pid}", {"id": pid}, retain=True))
+    assert ponte.c.pub == [("porteiro/cadastros/999", b"", True)]
+
+    ponte._status(None, None, msg("porteiro/porteiro-s3/status", {"online": True, "versao": "abc"}))
+    assert banco.listar_nos()[0]["online"] == 1
+
+
+def test_payload_do_contrato():
+    from central.mqtt import payload_cadastro
+    v = np.arange(512, dtype="<f4")
+    d = json.loads(payload_cadastro(7, "Zé", v.tobytes(), "m"))
+    assert d["id"] == 7 and d["nome"] == "Zé" and np.array_equal(np.frombuffer(base64.b64decode(d["emb"]), "<f4"), v)

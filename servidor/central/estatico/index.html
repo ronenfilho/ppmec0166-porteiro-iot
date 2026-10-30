@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porteiro IoT — Central</title>
+<style>
+  :root { --fundo:#f5f6f8; --cartao:#fff; --texto:#1d2330; --suave:#667085; --borda:#e3e6ec; --acento:#1f6feb;
+          --ok:#1a7f37; --erro:#c62828; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo:#0f1218; --cartao:#171b23; --texto:#e6e9ef; --suave:#98a2b3; --borda:#2a303b; --acento:#4c8dff;
+            --ok:#3fb950; --erro:#ff6b6b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--fundo);
+         color:var(--texto); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px;
+           border-bottom:1px solid var(--borda); background:var(--cartao); position:sticky; top:0; }
+  h1 { font-size:17px; margin:0; }
+  h2 { font-size:15px; margin:0 0 12px; }
+  main { max-width:1100px; margin:0 auto; padding:16px; display:grid; gap:16px;
+         grid-template-columns: minmax(0, 360px) minmax(0, 1fr); }
+  @media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); } }
+  section { background:var(--cartao); border:1px solid var(--borda); border-radius:10px; padding:16px; }
+  label { display:block; font-size:13px; color:var(--suave); margin:10px 0 4px; }
+  input[type=text], input[type=file] { width:100%; padding:9px 10px; border:1px solid var(--borda);
+         border-radius:8px; background:transparent; color:inherit; font:inherit; }
+  .termo { font-size:12.5px; color:var(--suave); border:1px solid var(--borda); border-radius:8px; padding:10px;
+           margin-top:12px; }
+  .termo label { display:flex; gap:8px; align-items:flex-start; color:var(--texto); font-size:13px; margin:8px 0 0; }
+  button { font:inherit; border:0; border-radius:8px; padding:9px 14px; background:var(--acento); color:#fff;
+           cursor:pointer; }
+  button.leve { background:transparent; color:var(--suave); border:1px solid var(--borda); padding:5px 9px;
+                font-size:13px; }
+  button.perigo { color:var(--erro); }
+  button:disabled { opacity:.6; cursor:wait; }
+  #enviar { width:100%; margin-top:14px; }
+  #msg { min-height:20px; margin-top:10px; font-size:13.5px; }
+  .ok { color:var(--ok); } .erro { color:var(--erro); }
+  #previa { display:none; width:100%; max-height:220px; object-fit:contain; margin-top:8px; border-radius:8px; }
+  .lista { display:grid; gap:10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .pessoa { border:1px solid var(--borda); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+  .pessoa img { width:100%; aspect-ratio:1; object-fit:cover; background:var(--borda); }
+  .pessoa .info { padding:8px 10px; display:grid; gap:4px; font-size:13px; }
+  .pessoa .nome { font-weight:600; font-size:14px; overflow-wrap:anywhere; }
+  .pessoa .acoes { display:flex; gap:6px; flex-wrap:wrap; }
+  .suave { color:var(--suave); }
+  .selo { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--suave); }
+  .ponto { width:9px; height:9px; border-radius:50%; background:var(--erro); }
+  .ponto.on { background:var(--ok); }
+  .tabela { width:100%; overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--borda); white-space:nowrap; }
+  th { color:var(--suave); font-weight:500; }
+  .col2 { display:grid; gap:16px; }
+  .nos { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Porteiro IoT — Central</h1>
+  <span class="selo"><span id="mqtt" class="ponto"></span><span id="saude">verificando…</span></span>
+</header>
+<main>
+  <section>
+    <h2>Novo cadastro</h2>
+    <form id="form">
+      <label for="nome">Nome</label>
+      <input id="nome" name="nome" type="text" required maxlength="60" autocomplete="off">
+      <label for="foto">Foto do rosto (uma pessoa, de frente)</label>
+      <input id="foto" name="foto" type="file" accept="image/*" capture="user" required>
+      <img id="previa" alt="Prévia da foto">
+      <label for="tag">Tag RFID (opcional, UID em hexadecimal)</label>
+      <input id="tag" name="tag" type="text" maxlength="32" placeholder="ex.: 04A1B2C3" autocomplete="off">
+      <div class="termo">
+        A foto e o vetor biométrico derivado dela ficam no servidor do porteiro, cifrados, só para controle de acesso.
+        Os dispositivos recebem apenas o vetor, nunca a foto. A exclusão do cadastro apaga foto, vetor e tags e retira a
+        pessoa de todos os dispositivos.
+        <label><input id="consentimento" name="consentimento" type="checkbox" value="true" required>
+          A pessoa cadastrada leu e consente com o uso da sua imagem para controle de acesso.</label>
+      </div>
+      <button id="enviar" type="submit">Cadastrar</button>
+      <div id="msg" role="status"></div>
+    </form>
+  </section>
+  <div class="col2">
+    <section>
+      <h2>Pessoas cadastradas <span id="total" class="suave"></span></h2>
+      <div id="pessoas" class="lista"></div>
+    </section>
+    <section>
+      <h2>Dispositivos</h2>
+      <div id="nos" class="nos suave">nenhum dispositivo conectado ainda</div>
+    </section>
+    <section>
+      <h2>Últimos acessos</h2>
+      <div class="tabela"><table>
+        <thead><tr><th>Quando</th><th>Método</th><th>Pessoa</th><th>Resultado</th><th>Similaridade</th><th>Nó</th></tr></thead>
+        <tbody id="eventos"></tbody>
+      </table></div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hora = ts => ts ? new Date(ts * 1000).toLocaleString("pt-BR") : "—";
+
+function aviso(texto, tipo) { const m = $("#msg"); m.textContent = texto; m.className = tipo || ""; }
+
+$("#foto").addEventListener("change", e => {
+  const f = e.target.files[0], p = $("#previa");
+  if (f) { p.src = URL.createObjectURL(f); p.style.display = "block"; } else { p.style.display = "none"; }
+});
+
+async function enviar(forcar) {
+  const fd = new FormData($("#form"));
+  fd.set("consentimento", $("#consentimento").checked ? "true" : "false");
+  if (forcar) fd.set("forcar", "true");
+  const r = await fetch("api/pessoas", { method: "POST", body: fd });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 409 && !forcar) {
+    const det = d.detail || {};
+    if (confirm(`Esta pessoa ${det.mensagem} (similaridade ${det.similaridade}). Cadastrar mesmo assim?`)) return enviar(true);
+    aviso("Cadastro cancelado.", "erro"); return;
+  }
+  if (!r.ok) { aviso(typeof d.detail === "string" ? d.detail : "Falha no cadastro.", "erro"); return; }
+  aviso(`${d.nome} cadastrado(a) e enviado(a) aos dispositivos.`, "ok");
+  $("#form").reset(); $("#previa").style.display = "none";
+  carregar();
+}
+
+$("#form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const b = $("#enviar"); b.disabled = true; aviso("Processando a foto…");
+  try { await enviar(false); } catch (err) { aviso("Erro de rede: " + err, "erro"); }
+  b.disabled = false;
+});
+
+async function excluir(id, nome) {
+  if (!confirm(`Excluir ${nome}? Foto, vetor e tags serão apagados e a pessoa sai de todos os dispositivos.`)) return;
+  const r = await fetch(`api/pessoas/${id}`, { method: "DELETE" });
+  if (r.ok) carregar(); else alert("Falha ao excluir.");
+}
+
+async function tag(id) {
+  const uid = prompt("UID da tag RFID (hexadecimal):");
+  if (!uid) return;
+  const r = await fetch(`api/pessoas/${id}/tags`, { method: "POST", headers: {"Content-Type": "application/json"},
+                                                   body: JSON.stringify({ uid }) });
+  if (r.ok) carregar(); else alert("Falha ao associar a tag.");
+}
+
+async function carregar() {
+  const [s, p, e, n] = await Promise.all(["api/saude", "api/pessoas", "api/eventos?limite=30", "api/nos"]
+    .map(u => fetch(u).then(r => r.json())));
+  $("#mqtt").classList.toggle("on", s.mqtt);
+  $("#saude").textContent = s.mqtt ? "broker MQTT conectado" : "broker MQTT desconectado";
+  $("#total").textContent = `(${p.length})`;
+  $("#pessoas").innerHTML = p.length ? p.map(x => `
+    <div class="pessoa">
+      <img src="api/pessoas/${x.id}/foto" alt="Foto de ${esc(x.nome)}" loading="lazy">
+      <div class="info">
+        <div class="nome">${esc(x.nome)}</div>
+        <div class="suave">id ${x.id}${x.tags ? " · tag " + esc(x.tags) : ""}</div>
+        <div class="suave">último acesso: ${hora(x.ultimo_acesso)}</div>
+        <div class="acoes">
+          <button class="leve" onclick="tag(${x.id})">+ tag</button>
+          <button class="leve perigo" onclick="excluir(${x.id}, '${esc(x.nome).replace(/'/g, "\\'")}')">excluir</button>
+        </div>
+      </div>
+    </div>`).join("") : '<span class="suave">Nenhum cadastro ainda.</span>';
+  $("#eventos").innerHTML = e.length ? e.map(x => `<tr><td>${hora(x.ts)}</td><td>${esc(x.metodo)}</td>
+    <td>${esc(x.nome || "desconhecido")}</td><td class="${x.resultado === "liberado" ? "ok" : "erro"}">${esc(x.resultado)}</td>
+    <td>${x.similaridade != null ? x.similaridade.toFixed(3) : "—"}</td><td>${esc(x.no_id || "—")}</td></tr>`).join("")
+    : '<tr><td colspan="6" class="suave">Nenhum acesso registrado.</td></tr>';
+  if (n.length) $("#nos").innerHTML = n.map(x => `<span class="selo"><span class="ponto ${x.online ? "on" : ""}"></span>
+    ${esc(x.id)} <span class="suave">(${hora(x.ultimo_contato)})</span></span>`).join("");
+}
+carregar();
+setInterval(carregar, 5000);
+</script>
+</body>
+</html>

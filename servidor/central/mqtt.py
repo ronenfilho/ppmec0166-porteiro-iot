@@ -1,0 +1,139 @@
+"""Ponte MQTT do servidor central (contrato da §9 do backlog da entrega).
+
+Publica:
+  porteiro/cadastros/<id>     retido, {id, nome, versao_modelo, emb}; emb = 512 float32 LE em base64; vazio = exclusão
+  porteiro/rfid/autorizadas   retido, lista de UIDs ativos (cache offline do gateway)
+  porteiro/rfid/decisao       {uid, resultado, pessoa_id}
+  porteiro/porta/comando      "ABRIR" quando um acesso é liberado (o gateway repassa por LoRa ao C3)
+Assina:
+  porteiro/eventos            {ts, metodo:"face", pessoa_id, similaridade, resultado, num_pessoas, latencia_ms, no}
+  porteiro/rfid/leitura       {ts, uid, no}
+  porteiro/+/status           {online, versao, ...} e LWT
+  porteiro/cadastros/+        só para limpar retidos órfãos (cadastro que não existe mais no banco)
+"""
+import base64
+import json
+import logging
+import ssl
+import time
+
+import paho.mqtt.client as mqtt
+
+log = logging.getLogger("central.mqtt")
+TIPOS_NO = {"porteiro-s3": "s3", "gateway": "gateway", "atuador": "c3", "porta-c3": "c3"}
+
+
+def payload_cadastro(pid, nome, vetor: bytes, versao):
+    return json.dumps({"id": pid, "nome": nome, "versao_modelo": versao,
+                       "emb": base64.b64encode(vetor).decode()}, ensure_ascii=False)
+
+
+class Ponte:
+    def __init__(self, cfg, banco):
+        self.cfg, self.banco = cfg, banco
+        self.conectado = False
+        c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="servidor-central")
+        c.username_pw_set(cfg.mqtt_usuario, cfg.mqtt_senha)
+        if cfg.mqtt_ca:
+            c.tls_set(ca_certs=cfg.mqtt_ca, tls_version=ssl.PROTOCOL_TLSv1_2)
+        c.will_set("porteiro/servidor/status", json.dumps({"online": False}), qos=1, retain=True)
+        c.on_connect = self._ao_conectar
+        c.on_disconnect = self._ao_desconectar
+        c.message_callback_add("porteiro/eventos", self._evento)
+        c.message_callback_add("porteiro/rfid/leitura", self._rfid)
+        c.message_callback_add("porteiro/+/status", self._status)
+        c.message_callback_add("porteiro/cadastros/+", self._retido)
+        c.reconnect_delay_set(1, 30)
+        self.c = c
+
+    def iniciar(self):
+        self.c.connect_async(self.cfg.mqtt_host, self.cfg.mqtt_porta, keepalive=30)
+        self.c.loop_start()
+
+    def parar(self):
+        self.c.publish("porteiro/servidor/status", json.dumps({"online": False}), qos=1, retain=True)
+        self.c.loop_stop()
+        self.c.disconnect()
+
+    # --- publicação ----------------------------------------------------------------------------------------------
+    def publicar_cadastro(self, pid, nome, vetor, versao):
+        self.c.publish(f"porteiro/cadastros/{pid}", payload_cadastro(pid, nome, vetor, versao), qos=1, retain=True)
+
+    def remover_cadastro(self, pid):
+        self.c.publish(f"porteiro/cadastros/{pid}", b"", qos=1, retain=True)
+
+    def publicar_autorizadas(self):
+        self.c.publish("porteiro/rfid/autorizadas", json.dumps(self.banco.tags_autorizadas()), qos=1, retain=True)
+
+    def republicar_tudo(self):
+        """Ao conectar: o banco é a fonte da verdade; republica todos os cadastros e a lista de tags."""
+        for r in self.banco.embeddings_ativos():
+            self.publicar_cadastro(r["id"], r["nome"], r["vetor"], r["versao_modelo"])
+        self.publicar_autorizadas()
+
+    # --- callbacks -----------------------------------------------------------------------------------------------
+    def _ao_conectar(self, c, _ud, _flags, rc, _props):
+        if rc.is_failure:
+            log.error("conexão MQTT recusada: %s", rc)
+            return
+        self.conectado = True
+        log.info("conectado ao broker %s:%s", self.cfg.mqtt_host, self.cfg.mqtt_porta)
+        c.subscribe([("porteiro/eventos", 1), ("porteiro/rfid/leitura", 1), ("porteiro/+/status", 1),
+                     ("porteiro/cadastros/+", 1)])
+        c.publish("porteiro/servidor/status", json.dumps({"online": True}), qos=1, retain=True)
+        self.republicar_tudo()
+
+    def _ao_desconectar(self, _c, _ud, _flags, rc, _props):
+        self.conectado = False
+        log.warning("desconectado do broker: %s", rc)
+
+    def _retido(self, _c, _ud, msg):
+        if not msg.retain or not msg.payload:
+            return
+        try:
+            pid = int(msg.topic.rsplit("/", 1)[1])
+        except ValueError:
+            return
+        if not self.banco.pessoa(pid):
+            log.info("limpando retido órfão %s", msg.topic)
+            self.c.publish(msg.topic, b"", qos=1, retain=True)
+
+    def _evento(self, _c, _ud, msg):
+        try:
+            d = json.loads(msg.payload)
+            resultado = d.get("resultado") or ("liberado" if d.get("pessoa_id") is not None else "negado")
+            self.banco.registrar_evento("face", resultado, ts=d.get("ts"), no_id=d.get("no", "porteiro-s3"),
+                                        pessoa_id=d.get("pessoa_id"), similaridade=d.get("similaridade"),
+                                        num_pessoas=d.get("num_pessoas"), latencia_ms=d.get("latencia_ms"))
+            if resultado == "liberado":
+                self.c.publish("porteiro/porta/comando", "ABRIR", qos=1)
+        except Exception:
+            log.exception("evento inválido: %r", msg.payload[:200])
+
+    def _rfid(self, _c, _ud, msg):
+        try:
+            d = json.loads(msg.payload)
+            uid = str(d["uid"]).upper()
+            t0 = time.time()
+            dono = self.banco.dono_da_tag(uid)
+            resultado = "liberado" if dono else "negado"
+            self.c.publish("porteiro/rfid/decisao", json.dumps(
+                {"uid": uid, "resultado": resultado, "pessoa_id": dono["id"] if dono else None}), qos=1)
+            if dono:
+                self.c.publish("porteiro/porta/comando", "ABRIR", qos=1)
+            self.banco.registrar_evento("rfid", resultado, ts=d.get("ts"), no_id=d.get("no", "gateway"),
+                                        pessoa_id=dono["id"] if dono else None,
+                                        latencia_ms=(time.time() - t0) * 1000)
+        except Exception:
+            log.exception("leitura RFID inválida: %r", msg.payload[:200])
+
+    def _status(self, _c, _ud, msg):
+        no = msg.topic.split("/")[1]
+        if no == "servidor":
+            return
+        try:
+            d = json.loads(msg.payload) if msg.payload else {"online": False}
+        except ValueError:
+            d = {"online": msg.payload.decode(errors="replace") == "online"}
+        self.banco.atualizar_no(no, TIPOS_NO.get(no, "outro"), bool(d.get("online")), d.get("versao"),
+                                json.dumps(d, ensure_ascii=False))

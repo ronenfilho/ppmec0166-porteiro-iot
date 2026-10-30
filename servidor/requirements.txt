@@ -3,3 +3,9 @@ numpy
 pillow
 flatbuffers
 onnxruntime
+# Servidor central (MVP, etapa 1): API e página de cadastro, MQTT e fotos cifradas
+fastapi
+uvicorn
+python-multipart
+paho-mqtt
+cryptography

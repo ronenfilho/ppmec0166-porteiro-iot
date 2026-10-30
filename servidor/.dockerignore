@@ -1,0 +1,6 @@
+.venv/
+**/__pycache__/
+tests/
+a2_qemu/
+x2/
+*.pt

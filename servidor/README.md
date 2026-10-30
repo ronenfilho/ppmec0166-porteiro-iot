@@ -1,9 +1,50 @@
 # Servidor do porteiro (cadastro web + broker MQTT)
 
 Camada de servidor do porteiro IoT. A página de cadastro gera os embeddings fora do ESP e os distribui por MQTT aos nós.
-Ver o backlog da entrega no repositório de planejamento (`projeto/backlog-entrega.md`, etapa 0).
+Ver o backlog da entrega no repositório de planejamento (`projeto/backlog-entrega.md`, etapas 0 e 1).
 
 Servidor de destino: Linux 24/7 do autor (Ubuntu 24.04, Docker, Tailscale), em `~/Workspace/porteiro-iot/`.
+
+## `central/`: servidor central (MVP, etapa 1)
+
+FastAPI + SQLite + ponte MQTT, em Docker no servidor (`porteiro-central`, `--network host`, `--restart unless-stopped`).
+
+- **Acesso:** `https://decode-optiplex-7010.tail9ca988.ts.net:8443`, só pela tailnet (`tailscale serve`), com login HTTP Basic.
+- **Ouve:** o uvicorn fica em 127.0.0.1:8090.
+- **Fala com o broker:** pelo listener local 127.0.0.1:1883, com o usuário `servidor`.
+
+| Arquivo | O que faz |
+|---|---|
+| `app.py` | API e página: cadastro com foto, consentimento e tag opcional; listagem, foto, exclusão em cascata, tags, eventos, nós e `/api/saude` |
+| `banco.py` | SQLite com o esquema da §4 do backlog: pessoas, fotos, embeddings, tags, nós e eventos. A exclusão anonimiza os eventos |
+| `fotos.py` | Foto reencodada como a página do celular (≤ 640 px, q85) e cifrada em repouso (Fernet) |
+| `embeddings.py` | Embedding gerado no servidor (modo B): `PipelineEsp` com ONNX Runtime. Exige exatamente um rosto |
+| `mqtt.py` | Contrato da §9 do backlog, detalhado abaixo |
+| `estatico/index.html` | Página de cadastro e acompanhamento: pessoas, dispositivos e últimos acessos |
+
+**Contrato MQTT implementado em `mqtt.py`:**
+- **Cadastros:** retidos em `porteiro/cadastros/<id>`, com `{id, nome, versao_modelo, emb}`. O `emb` são 512 float32 em base64. Mensagem vazia = exclusão.
+- **Republicação:** todos os cadastros são republicados ao conectar, e retidos órfãos são limpos.
+- **RFID:** decisão em `porteiro/rfid/decisao`, lista de tags autorizadas retida em `porteiro/rfid/autorizadas`, e `ABRIR` em `porteiro/porta/comando` a cada acesso liberado.
+- **Registro:** assina `porteiro/eventos`, `porteiro/rfid/leitura` e `porteiro/+/status` e grava no banco.
+
+Antes de cadastrar, o servidor compara a foto com a galeria. Se a pessoa parecer já cadastrada (cosseno ≥ 0,50), devolve 409, e o cadastro só segue com `forcar=true`.
+
+Configuração em `~/Workspace/porteiro-iot/central.env` no servidor (permissão 600, fora do Git):
+- `CENTRAL_ADMIN_SENHA`
+- `CENTRAL_CHAVE_FOTOS`
+- `MQTT_*`
+
+Os dados (SQLite e fotos cifradas) ficam em `~/Workspace/porteiro-iot/dados-central/`.
+
+```bash
+# implantar (no servidor)
+cd ~/Workspace/porteiro-iot/servidor && docker build -t porteiro-central .
+docker rm -f porteiro-central; docker run -d --name porteiro-central --restart unless-stopped --network host \
+  --user 1000:1000 --env-file ../central.env -v ~/Workspace/porteiro-iot/dados-central:/dados porteiro-central
+# testes (no Mac, com o LFW em ../dados/lfw)
+.venv/bin/python -m pytest tests -q
+```
 
 ## `s1/`: embeddings do servidor compatíveis com os da placa
 
@@ -21,9 +62,12 @@ Armadilhas encontradas (cada uma derrubava o cosseno servidor × placa para cerc
 2. **ReLU fundida:** no MSR, a ativação vem como atributo da Conv.
 3. **Ordem de cor:** a entrada é BGR (`rgb_swap=true` no `ImagePreprocessor`).
 
+Por padrão, o pipeline roda com ONNX Runtime sobre os `modelos/*.onnx` (variante P4 do [protocolo](../docs/protocolo-experimentos.md)), sem PyTorch. Os `.onnx` são gerados uma vez a partir dos `.espdl` por `x2/exportar_onnx.py`. O executor int8 em PyTorch (`mfn_esp.py`, com `backend="torch"`) fica para os experimentos.
+
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r servidor/requirements.txt
-cd servidor/s1 && ../../.venv/bin/python s1_avaliacao.py --jsonl ../../dados/placa_mbf_parcial.jsonl --lfw ../../dados/lfw
+uv venv .venv && uv pip install -r requirements.txt        # produção (~180 MB)
+uv pip install -r requirements-dev.txt                     # experimentos e testes (inclui torch e onnx)
+cd s1 && ../.venv/bin/python s1_avaliacao.py --jsonl ../../dados/placa_mbf_parcial.jsonl --lfw ../../dados/lfw
 ```
 
 ## Broker Mosquitto (S2)
