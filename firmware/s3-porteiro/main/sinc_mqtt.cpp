@@ -36,6 +36,8 @@ constexpr const char *PREFIXO_MODELO = "mfn_s8_v1/"; // mesmo modelo de embeddin
 constexpr int SINC_INTERVALO_EVENTO_S = 10;
 constexpr int64_t QUIETO_US = 5 * 1000000;            // sem retidos por 5 s = rajada inicial terminou
 const std::string ARQ_MAPA = std::string(CONFIG_SPIFLASH_MOUNT_POINT) + "/sinc.map";
+const std::string ARQ_TAGS = std::string(CONFIG_SPIFLASH_MOUNT_POINT) + "/rfid.lst";
+constexpr int ID_TAGS = -2; // mensagem da fila com a lista de tags (gravada pela tarefa sinc, que tem pilha interna)
 
 struct Entrada {
     int local;
@@ -61,6 +63,7 @@ std::map<int, int64_t> s_ultimo_evento; // id local (ou -1, desconhecido) -> ins
 
 // fragmentos de uma mensagem grande (o esp-mqtt entrega em pedaços do tamanho do buffer)
 std::string s_frag_topico, s_frag_dados;
+std::set<std::string> s_tags; // UIDs autorizados (último retido porteiro/rfid/autorizadas)
 
 struct Trava {
     Trava() { xSemaphoreTake(s_mutex, portMAX_DELAY); }
@@ -78,6 +81,53 @@ void salvar_mapa()
         fprintf(f, "%d %d %lu\n", srv, e.local, (unsigned long)e.crc);
     }
     fclose(f);
+}
+
+void carregar_tags()
+{
+    FILE *f = fopen(ARQ_TAGS.c_str(), "r");
+    if (!f) {
+        return;
+    }
+    char uid[32];
+    while (fscanf(f, "%31s", uid) == 1) {
+        s_tags.insert(uid);
+    }
+    fclose(f);
+    ESP_LOGI(TAG, "tags RFID autorizadas (cache local): %d", (int)s_tags.size());
+}
+
+void aplicar_tags(const char *payload, int len)
+{
+    cJSON *j = cJSON_ParseWithLength(payload, len);
+    if (!cJSON_IsArray(j)) {
+        cJSON_Delete(j);
+        return;
+    }
+    std::set<std::string> novas;
+    cJSON *it;
+    cJSON_ArrayForEach(it, j)
+    {
+        if (cJSON_IsString(it) && strlen(it->valuestring) < 32) {
+            novas.insert(it->valuestring);
+        }
+    }
+    cJSON_Delete(j);
+    {
+        Trava t;
+        if (novas == s_tags) {
+            return;
+        }
+        s_tags = novas;
+    }
+    FILE *f = fopen(ARQ_TAGS.c_str(), "w");
+    if (f) {
+        for (const auto &u : novas) {
+            fprintf(f, "%s\n", u.c_str());
+        }
+        fclose(f);
+    }
+    ESP_LOGI(TAG, "tags RFID autorizadas atualizadas: %d", (int)novas.size());
 }
 
 void carregar_mapa()
@@ -257,7 +307,10 @@ void tarefa(void *)
     Mensagem m;
     while (true) {
         if (xQueueReceive(s_fila, &m, pdMS_TO_TICKS(1000)) == pdTRUE) {
-            if (m.payload) {
+            if (m.id_servidor == ID_TAGS) {
+                aplicar_tags(m.payload ? m.payload : "[]", m.payload ? m.len : 2);
+                heap_caps_free(m.payload);
+            } else if (m.payload) {
                 aplicar_cadastro(m.id_servidor, m.payload, m.len);
                 heap_caps_free(m.payload);
             } else {
@@ -275,6 +328,29 @@ void tarefa(void *)
 
 void receber(const std::string &topico, const char *dados, int len, bool retido)
 {
+    if (topico == "porteiro/rfid/decisao") {
+        cJSON *j = cJSON_ParseWithLength(dados, len);
+        cJSON *uid = cJSON_GetObjectItem(j, "uid"), *res = cJSON_GetObjectItem(j, "resultado");
+        if (cJSON_IsString(uid) && cJSON_IsString(res)) {
+            lora_rfid_decisao(uid->valuestring, strcmp(res->valuestring, "liberado") == 0);
+        }
+        cJSON_Delete(j);
+        return;
+    }
+    if (topico == "porteiro/rfid/autorizadas") {
+        Mensagem m = {ID_TAGS, nullptr, len, retido};
+        if (len > 0) {
+            m.payload = (char *)heap_caps_malloc(len, MALLOC_CAP_SPIRAM);
+            if (!m.payload) {
+                return;
+            }
+            memcpy(m.payload, dados, len);
+        }
+        if (xQueueSend(s_fila, &m, pdMS_TO_TICKS(1000)) != pdTRUE) {
+            heap_caps_free(m.payload);
+        }
+        return;
+    }
     if (topico == "porteiro/porta/comando") {
         if (!retido && len == 5 && memcmp(dados, "ABRIR", 5) == 0) {
             lora_abrir(LoraMotivo::Servidor);
@@ -321,6 +397,8 @@ void ao_evento(void *, esp_event_base_t, int32_t id, void *dados)
         s_reconciliar = true;
         esp_mqtt_client_subscribe(s_cli, "porteiro/cadastros/+", 1);
         esp_mqtt_client_subscribe(s_cli, "porteiro/porta/comando", 1);
+        esp_mqtt_client_subscribe(s_cli, "porteiro/rfid/decisao", 1);
+        esp_mqtt_client_subscribe(s_cli, "porteiro/rfid/autorizadas", 1);
         publicar_status(true);
         ESP_LOGI(TAG, "conectado ao broker");
         break;
@@ -362,6 +440,7 @@ void sinc_start()
     s_mutex = xSemaphoreCreateMutex();
     s_fila = xQueueCreate(64, sizeof(Mensagem));
     carregar_mapa();
+    carregar_tags();
     // pilha na RAM interna: a tarefa grava na flash (galeria e sinc.map), e com o cache desligado durante a escrita
     // uma pilha na PSRAM fica inacessível
     xTaskCreatePinnedToCore(tarefa, "sinc", 6144, nullptr, 4, nullptr, 0);
@@ -482,4 +561,20 @@ void sinc_publicar_porta(const char *json)
     if (s_conectado) {
         enviar("porteiro/porta/status", json, true);
     }
+}
+
+void sinc_publicar_rfid(const std::string &uid)
+{
+    char txt[96];
+    snprintf(txt, sizeof(txt), "{\"uid\":\"%s\",\"no\":\"porta\"}", uid.c_str());
+    enviar("porteiro/rfid/leitura", txt, false);
+}
+
+bool sinc_tag_autorizada(const std::string &uid)
+{
+    if (!s_mutex) {
+        return false;
+    }
+    Trava t;
+    return s_tags.count(uid) > 0;
 }

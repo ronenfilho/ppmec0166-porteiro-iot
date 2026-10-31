@@ -382,6 +382,12 @@ esp_err_t get_status(httpd_req_t *req)
     cJSON_AddStringToObject(pj, "ultimo_resultado", l.ultimo_resultado.c_str());
     cJSON_AddNumberToObject(pj, "latencia_ms", l.ultima_latencia_ms);
     cJSON_AddNumberToObject(pj, "tentativas", l.ultimas_tentativas);
+    cJSON *rj = cJSON_AddObjectToObject(lj, "rfid");
+    cJSON_AddNumberToObject(rj, "lidas", l.rfid_lidas);
+    cJSON_AddNumberToObject(rj, "negadas", l.rfid_negadas);
+    cJSON_AddNumberToObject(rj, "decididas_localmente", l.rfid_locais);
+    cJSON_AddStringToObject(rj, "ultimo_uid", l.rfid_ultimo_uid.c_str());
+    cJSON_AddStringToObject(rj, "ultima_decisao", l.rfid_ultima_decisao.c_str());
     return enviar_json(req, j);
 }
 

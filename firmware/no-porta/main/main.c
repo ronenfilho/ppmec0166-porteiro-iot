@@ -30,6 +30,9 @@ static uint16_t s_aberturas;
 static int8_t s_rssi_porteiro;
 static bool s_rfid_ok;
 static int64_t s_azul_ate_us;
+static int64_t s_vermelho_ate_us;
+static int s_bipes_negar;      /* bipes que faltam do sinal de tag recusada */
+static int64_t s_proximo_bipe_us;
 
 static void saida(int pino, int nivel)
 {
@@ -136,6 +139,17 @@ static void tratar(const uint8_t *buf, const sx1276_rx_info_t *info)
         return;
     }
     s_rssi_porteiro = info->rssi_dbm;
+    if (m.tipo == ENLACE_NEGAR) {
+        if (m.contador > enlace_ultimo(m.origem)) {
+            enlace_aceitar(&m, false); /* não aciona nada: não precisa sobreviver a um reinício */
+            saida(CONFIG_PORTA_PIN_LED_VERMELHO, 1);
+            s_vermelho_ate_us = esp_timer_get_time() + 1500 * 1000LL;
+            s_bipes_negar = 2;
+            s_proximo_bipe_us = esp_timer_get_time();
+            ESP_LOGI(TAG, "tag recusada pelo porteiro (#%lu)", (unsigned long)m.contador);
+        }
+        return;
+    }
     if (m.tipo != ENLACE_ABRIR) {
         ESP_LOGW(TAG, "tipo %u ignorado", m.tipo);
         return;
@@ -265,6 +279,16 @@ void app_main(void)
                      (unsigned long)rc522_estat.atqa_invalido, (unsigned long)rc522_estat.anticolisao_falhou,
                      (unsigned long)rc522_estat.uids, (unsigned long)rc522_estat.erros, rc522_estat.ultimo_erro,
                      rc522_estat.ultimo_irq, rc522_versao());
+        }
+        if (s_vermelho_ate_us && agora >= s_vermelho_ate_us) {
+            s_vermelho_ate_us = 0;
+            saida(CONFIG_PORTA_PIN_LED_VERMELHO, 0);
+        }
+        if (s_bipes_negar && agora >= s_proximo_bipe_us && !s_buzzer_ate_us) {
+            s_bipes_negar--;
+            saida(CONFIG_PORTA_PIN_BUZZER, 1);
+            s_buzzer_ate_us = agora + 120 * 1000LL;
+            s_proximo_bipe_us = agora + 280 * 1000LL; /* dois bipes curtos: "negado" */
         }
         if (s_azul_ate_us && agora >= s_azul_ate_us) {
             s_azul_ate_us = 0;

@@ -87,7 +87,7 @@ esp_err_t enlace_iniciar(const uint8_t chave[16], uint8_t origem)
 
 size_t enlace_montar(uint8_t tipo, const void *dados, size_t len, uint8_t *quadro, uint32_t *contador)
 {
-    if (!s_pronto || len > ENLACE_MAX_DADOS) {
+    if (!s_pronto || len < 1 || len > ENLACE_MAX_DADOS) { /* o GCM por hardware não aceita mensagem vazia */
         return 0;
     }
     uint32_t c = s_contador++;

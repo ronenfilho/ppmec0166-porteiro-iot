@@ -42,9 +42,13 @@ struct LoraEstado {
     std::string ultimo_resultado; // "confirmado", "sem_resposta", "ignorado (porta acabou de abrir)"
     float ultima_latencia_ms = 0; // do envio do ABRIR ao ACK
     int ultimas_tentativas = 0;
+    // RFID (leitor no nó da porta)
+    int rfid_lidas = 0, rfid_negadas = 0, rfid_locais = 0;
+    std::string rfid_ultimo_uid;
+    std::string rfid_ultima_decisao; // "servidor: liberado", "local: negado", ...
 };
 
-enum class LoraMotivo { Face = 1, Servidor = 2, Teste = 3 };
+enum class LoraMotivo { Face = 1, Servidor = 2, Teste = 3, RfidLocal = 4 };
 
 void lora_start();
 LoraEstado lora_estado();
@@ -52,3 +56,6 @@ LoraEstado lora_estado();
 // LORA_INTERVALO_ABRIR_S, para a aba Porteiro (várias consultas por segundo) e o comando do servidor (que repete o
 // evento de face) não acionarem a porta duas vezes.
 void lora_abrir(LoraMotivo motivo, const std::string &quem = "");
+// Decisão do servidor para a última tag lida (porteiro/rfid/decisao). Liberado: o ABRIR chega por porteiro/porta/comando;
+// negado: o S3 manda NEGAR ao nó. Sem decisão em LORA_RFID_ESPERA_MS, o S3 decide pela lista local de tags.
+void lora_rfid_decisao(const std::string &uid, bool liberado);

@@ -37,11 +37,15 @@ constexpr int LORA_TENTATIVAS = 3;
 constexpr int LORA_ESPERA_ACK_MS = 700;      // ABRIR (~50 ms no ar) + gravação na NVS do nó + ACK (~50 ms) com folga
 constexpr int LORA_INTERVALO_ABRIR_S = 5;    // o nó mantém a porta aberta por 3 s
 constexpr int LORA_PORTA_OFFLINE_S = 90;     // o nó manda STATUS a cada ~30 s
+constexpr int LORA_RFID_ESPERA_MS = 2500;    // espera pela decisão do servidor antes de decidir pela lista local
 
 struct Pedido {
     LoraMotivo motivo;
     char quem[40];
+    bool negar; // NEGAR (tag recusada) em vez de ABRIR
 };
+std::string s_rfid_pendente; // tag enviada ao servidor, aguardando a decisão
+int64_t s_rfid_t0 = 0;
 QueueHandle_t s_fila;
 int64_t s_ultimo_abrir_us = 0;
 int64_t s_ultimo_status_us = 0;
@@ -51,7 +55,57 @@ const char *nome_motivo(LoraMotivo m)
     switch (m) {
     case LoraMotivo::Face: return "face";
     case LoraMotivo::Servidor: return "servidor";
+    case LoraMotivo::RfidLocal: return "rfid local";
     default: return "teste";
+    }
+}
+
+void pedir_negar(const std::string &uid)
+{
+    Pedido p = {LoraMotivo::Servidor, {}, true};
+    snprintf(p.quem, sizeof(p.quem), "%s", uid.c_str());
+    xQueueSend(s_fila, &p, 0);
+}
+
+// Servidor fora ou sem resposta: decide pela lista de tags autorizadas que o S3 guarda (retido porteiro/rfid/autorizadas).
+void decidir_local(const std::string &uid)
+{
+    bool ok = sinc_tag_autorizada(uid);
+    {
+        Trava t;
+        s_estado.rfid_locais++;
+        s_estado.rfid_ultima_decisao = ok ? "local: liberado" : "local: negado";
+    }
+    ESP_LOGI(TAG, "tag %s decidida localmente: %s", uid.c_str(), ok ? "liberada" : "negada");
+    if (ok) {
+        lora_abrir(LoraMotivo::RfidLocal, uid);
+    } else {
+        pedir_negar(uid);
+    }
+}
+
+void tag_lida(const enlace_msg_t &m)
+{
+    char hex[2 * ENLACE_MAX_DADOS + 1] = "";
+    for (int i = 0; i < m.len && i < 10; i++) {
+        snprintf(hex + 2 * i, 3, "%02X", m.dados[i]);
+    }
+    std::string uid = hex;
+    ESP_LOGI(TAG, "tag RFID %s lida no no da porta", hex);
+    bool online = sinc_conectado();
+    {
+        Trava t;
+        s_estado.rfid_lidas++;
+        s_estado.rfid_ultimo_uid = uid;
+        if (online) {
+            s_rfid_pendente = uid;
+            s_rfid_t0 = esp_timer_get_time();
+        }
+    }
+    if (online) {
+        sinc_publicar_rfid(uid);
+    } else {
+        decidir_local(uid);
     }
 }
 
@@ -59,14 +113,16 @@ const char *nome_motivo(LoraMotivo m)
 void publicar_porta()
 {
     LoraEstado e = lora_estado();
-    char txt[320];
+    char txt[448];
     snprintf(txt, sizeof(txt),
              "{\"online\":%s,\"aberta\":%s,\"rssi_no\":%d,\"rssi\":%d,\"snr\":%.1f,\"aberturas\":%d,\"uptime_s\":%d,"
              "\"comandos\":%d,\"confirmados\":%d,\"sem_resposta\":%d,\"ultimo_comando\":\"%s\","
-             "\"ultimo_resultado\":\"%s\",\"latencia_ms\":%.0f,\"via\":\"lora/porteiro-s3\"}",
+             "\"ultimo_resultado\":\"%s\",\"latencia_ms\":%.0f,\"rfid_lidas\":%d,\"rfid_negadas\":%d,"
+             "\"rfid_locais\":%d,\"rfid_ultima_decisao\":\"%s\",\"via\":\"lora/porteiro-s3\"}",
              e.porta_online ? "true" : "false", e.porta_aberta ? "true" : "false", e.porta_rssi_no, e.rssi, e.snr,
              e.porta_aberturas, e.porta_uptime_s, e.comandos, e.confirmados, e.sem_resposta, e.ultimo_comando.c_str(),
-             e.ultimo_resultado.c_str(), e.ultima_latencia_ms);
+             e.ultimo_resultado.c_str(), e.ultima_latencia_ms, e.rfid_lidas, e.rfid_negadas, e.rfid_locais,
+             e.rfid_ultima_decisao.c_str());
     sinc_publicar_porta(txt);
 }
 
@@ -115,6 +171,8 @@ uint32_t tratar(const uint8_t *buf, const sx1276_rx_info_t &info, uint32_t esper
             s_estado.porta_aberta = true;
             return c;
         }
+    } else if (m.tipo == ENLACE_RFID && m.len >= 4) {
+        tag_lida(m);
     } else {
         ESP_LOGW(TAG, "quadro tipo %u da origem %u ignorado", m.tipo, m.origem);
     }
@@ -189,8 +247,35 @@ void tarefa(void *)
     while (true) {
         Pedido p;
         if (xQueueReceive(s_fila, &p, 0) == pdTRUE) {
-            abrir(p);
+            if (p.negar) {
+                // sem ACK: perder um NEGAR só deixa de acender o LED vermelho, a porta continua trancada
+                // 1 byte reservado: o AES-GCM por hardware do ESP-IDF recusa entrada vazia (ponteiro nulo)
+                uint8_t q[ENLACE_MAX_QUADRO], reservado = 0;
+                size_t n = enlace_montar(ENLACE_NEGAR, &reservado, 1, q, nullptr);
+                float airtime = 0;
+                if (!n) {
+                    ESP_LOGE(TAG, "falha ao montar o NEGAR");
+                } else if (sx1276_enviar(q, n, 1000, &airtime) == ESP_OK) {
+                    Trava t;
+                    s_estado.enviados++;
+                    s_estado.rfid_negadas++;
+                }
+                sx1276_receber();
+            } else {
+                abrir(p);
+            }
             continue;
+        }
+        std::string expirada;
+        {
+            Trava t;
+            if (!s_rfid_pendente.empty() && esp_timer_get_time() - s_rfid_t0 > LORA_RFID_ESPERA_MS * 1000LL) {
+                expirada.swap(s_rfid_pendente);
+            }
+        }
+        if (!expirada.empty()) {
+            ESP_LOGW(TAG, "servidor nao decidiu a tag %s em %d ms", expirada.c_str(), LORA_RFID_ESPERA_MS);
+            decidir_local(expirada);
         }
         uint8_t buf[256];
         sx1276_rx_info_t info;
@@ -430,7 +515,25 @@ void lora_abrir(LoraMotivo motivo, const std::string &quem)
         }
         s_ultimo_abrir_us = agora;
     }
-    Pedido p = {motivo, {}};
+    Pedido p = {motivo, {}, false};
     snprintf(p.quem, sizeof(p.quem), "%s", quem.c_str());
     xQueueSend(s_fila, &p, 0);
+}
+
+void lora_rfid_decisao(const std::string &uid, bool liberado)
+{
+    if (!s_fila) {
+        return;
+    }
+    {
+        Trava t;
+        if (uid != s_rfid_pendente) {
+            return; // decisão atrasada (já decidida localmente) ou de outra tag
+        }
+        s_rfid_pendente.clear();
+        s_estado.rfid_ultima_decisao = liberado ? "servidor: liberado" : "servidor: negado";
+    }
+    if (!liberado) {
+        pedir_negar(uid);
+    }
 }

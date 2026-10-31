@@ -33,6 +33,23 @@ Se o leitor não responder no boot, o log mostra o nível de cada pino e testa t
 - **leitura `0x00` com os pinos soltos:** o RC522 estava sem alimentação (LED vermelho apagado);
 - **pino RST solto:** o chip fica desligado mesmo com o LED aceso.
 
+**Acesso por RFID (E4.4, 31/out/2026):**
+1. O nó lê a tag e envia o UID pelo rádio.
+2. O S3 publica `porteiro/rfid/leitura`.
+3. A central consulta as tags cadastradas e responde em `porteiro/rfid/decisao`.
+4. **Liberada:** chega `porteiro/porta/comando` com `ABRIR`, e o S3 repassa ao nó. **Negada:** o S3 manda `NEGAR`, e o nó acende o LED vermelho e dá dois bipes.
+5. **Sem decisão em 2,5 s** (central ou broker fora): o S3 decide pela lista do retido `porteiro/rfid/autorizadas`, guardada em `rfid.lst` na flash.
+
+Medido com as placas a cerca de 1 m:
+
+| Situação | Resultado | Tempo da leitura à resposta |
+|---|---|---|
+| Central decidindo, tag cadastrada (`19C0FDA3`) | liberada | cerca de 0,75 s |
+| Central decidindo, cartão sem dono (`5A16CC72184189`) | negada | cerca de 0,6 s |
+| Central parada | 7 de 7 decididas pelo S3 com a lista local | cerca de 2,7 s |
+
+Os acessos decididos pela central aparecem nos eventos e no dashboard. Os decididos localmente ainda não são registrados.
+
 **Alimentação dos módulos:** pelo barramento da protoboard, com o VIN do DevKit na linha + (5 V) e o GND na linha −. O relé, o servo e o buzzer usam a linha +, e o LED RGB só usa o GND. Um capacitor de 100–470 µF entre as linhas segura os picos do servo.
 
 ## Compilar e gravar

@@ -11,6 +11,8 @@
 //   no máximo um evento por pessoa a cada SINC_INTERVALO_EVENTO_S (a aba Porteiro consulta várias vezes por segundo).
 // - Ponte com o nó da porta (LoRa, etapa 4): assina porteiro/porta/comando ("ABRIR", decisão do servidor, p. ex. RFID)
 //   e repassa ao rádio; publica porteiro/porta/status (retido) com o estado que o nó informa pelo rádio.
+// - RFID: publica porteiro/rfid/leitura com o UID que o nó leu, recebe porteiro/rfid/decisao e guarda o retido
+//   porteiro/rfid/autorizadas em rfid.lst (FAT), para decidir sem o servidor.
 
 #include "porteiro.hpp"
 
@@ -25,3 +27,7 @@ void sinc_publicar_cadastro_local(int id_local, const std::string &nome, const f
                                   size_t len);
 // Estado do nó da porta (JSON pronto), retido em porteiro/porta/status. Ignorado sem conexão (a tarefa LoRa republica).
 void sinc_publicar_porta(const char *json);
+// UID lido no nó da porta (hexadecimal, maiúsculas): o servidor decide e responde em porteiro/rfid/decisao.
+void sinc_publicar_rfid(const std::string &uid);
+// A tag está na última lista de autorizadas recebida do servidor (guardada na flash; vale offline).
+bool sinc_tag_autorizada(const std::string &uid);

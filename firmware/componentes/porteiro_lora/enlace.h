@@ -28,10 +28,16 @@ typedef enum {
     ENLACE_ABRIR = 1,  /* porteiro -> porta. dados: [motivo] (enlace_motivo_t) */
     ENLACE_ACK = 2,    /* porta -> porteiro. dados: [contador do ABRIR u32 LE][1 = acionou, 0 = repetido] */
     ENLACE_STATUS = 3, /* porta -> porteiro, periódico. dados: enlace_status_t */
-    ENLACE_RFID = 4,   /* porta -> porteiro (próxima etapa). dados: UID da tag */
+    ENLACE_RFID = 4,   /* porta -> porteiro. dados: UID da tag (4, 7 ou 10 B) */
+    ENLACE_NEGAR = 5,  /* porteiro -> porta: tag recusada (LED vermelho e dois bipes). dados: [0] (reservado) */
 } enlace_tipo_t;
 
-typedef enum { ENLACE_MOTIVO_FACE = 1, ENLACE_MOTIVO_SERVIDOR = 2, ENLACE_MOTIVO_TESTE = 3 } enlace_motivo_t;
+typedef enum {
+    ENLACE_MOTIVO_FACE = 1,
+    ENLACE_MOTIVO_SERVIDOR = 2,
+    ENLACE_MOTIVO_TESTE = 3,
+    ENLACE_MOTIVO_RFID_LOCAL = 4, /* tag decidida no S3 pela lista guardada (servidor fora ou sem resposta) */
+} enlace_motivo_t;
 
 typedef struct __attribute__((packed)) {
     uint8_t aberta;      /* porta aberta agora (relé acionado) */
