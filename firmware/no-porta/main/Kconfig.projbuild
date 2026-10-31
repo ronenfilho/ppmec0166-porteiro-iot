@@ -53,6 +53,23 @@ menu "No da porta"
         int "Servo: angulo com a porta destrancada"
         range 0 180
         default 90
+    # Leitor RFID RC522 no SPI3 (VSPI), separado do rádio. Alimentar com 3,3 V, nunca 5 V.
+    config RFID_PIN_SCK
+        int "RC522 SCK"
+        default 18
+    config RFID_PIN_MISO
+        int "RC522 MISO"
+        default 19
+    config RFID_PIN_MOSI
+        int "RC522 MOSI"
+        default 23
+    config RFID_PIN_CS
+        int "RC522 SDA/CS (-1 = sem leitor)"
+        default 5
+    config RFID_PIN_RST
+        int "RC522 RST"
+        default 27
+
     config PORTA_TEMPO_ABERTA_MS
         int "Tempo com a porta aberta (ms)"
         default 3000

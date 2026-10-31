@@ -17,6 +17,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
+#include "rc522.h"
 #include "secrets.h"
 #include "sx1276.h"
 
@@ -27,6 +28,8 @@ static int64_t s_fecha_us;
 static int64_t s_buzzer_ate_us;
 static uint16_t s_aberturas;
 static int8_t s_rssi_porteiro;
+static bool s_rfid_ok;
+static int64_t s_azul_ate_us;
 
 static void saida(int pino, int nivel)
 {
@@ -154,6 +157,38 @@ static void tratar(const uint8_t *buf, const sx1276_rx_info_t *info)
     }
 }
 
+/* Tag aproximada: envia o UID ao porteiro (que publica em porteiro/rfid/leitura para o servidor decidir), com um bip
+   curto e o LED azul aceso por 300 ms como sinal de "lida". A mesma tag só é reenviada depois de 2 s. */
+static void consultar_rfid(void)
+{
+    static uint8_t ultimo[10];
+    static size_t nultimo;
+    static int64_t ultimo_us;
+    uint8_t uid[10];
+    size_t n = rc522_ler_uid(uid);
+    if (!n) {
+        return;
+    }
+    int64_t agora = esp_timer_get_time();
+    if (n == nultimo && memcmp(uid, ultimo, n) == 0 && agora - ultimo_us < 2000 * 1000LL) {
+        ultimo_us = agora; /* tag parada em frente ao leitor */
+        return;
+    }
+    memcpy(ultimo, uid, n);
+    nultimo = n;
+    ultimo_us = agora;
+    char hex[21] = "";
+    for (size_t i = 0; i < n; i++) {
+        snprintf(hex + 2 * i, 3, "%02X", uid[i]);
+    }
+    ESP_LOGI(TAG, "tag RFID %s", hex);
+    saida(CONFIG_PORTA_PIN_LED_AZUL, 1);
+    s_azul_ate_us = agora + 300 * 1000LL;
+    saida(CONFIG_PORTA_PIN_BUZZER, 1);
+    s_buzzer_ate_us = agora + 60 * 1000LL;
+    enviar(ENLACE_RFID, uid, n);
+}
+
 void app_main(void)
 {
     esp_err_t err = nvs_flash_init();
@@ -183,9 +218,28 @@ void app_main(void)
     ESP_LOGI(TAG, "no da porta pronto: SX1276 0x%02x, porta aberta por %d ms a cada ABRIR", versao,
              CONFIG_PORTA_TEMPO_ABERTA_MS);
 
+    if (CONFIG_RFID_PIN_CS >= 0) {
+        uint8_t v = 0;
+        s_rfid_ok = rc522_iniciar(CONFIG_RFID_PIN_SCK, CONFIG_RFID_PIN_MISO, CONFIG_RFID_PIN_MOSI, CONFIG_RFID_PIN_CS,
+                                  CONFIG_RFID_PIN_RST, &v) == ESP_OK;
+        if (s_rfid_ok) {
+            ESP_LOGI(TAG, "leitor RC522 pronto (versao 0x%02x)", v);
+            rc522_testar_clock();
+        } else {
+            ESP_LOGE(TAG, "leitor RC522 nao respondeu (versao 0x%02x): conferir 3,3 V, GND e os pinos SPI", v);
+            const int pinos[] = {CONFIG_RFID_PIN_SCK, CONFIG_RFID_PIN_MISO, CONFIG_RFID_PIN_MOSI, CONFIG_RFID_PIN_CS,
+                                 CONFIG_RFID_PIN_RST};
+            static char rel[600];
+            rc522_diagnosticar(pinos, 5, -1, rel, sizeof(rel));
+            ESP_LOGW(TAG, "diagnostico RC522 (pinos SCK %d MISO %d MOSI %d CS %d RST %d): %s", CONFIG_RFID_PIN_SCK,
+                     CONFIG_RFID_PIN_MISO, CONFIG_RFID_PIN_MOSI, CONFIG_RFID_PIN_CS, CONFIG_RFID_PIN_RST, rel);
+        }
+    }
+
     sx1276_receber();
     enviar_status();
     int64_t proximo_status = esp_timer_get_time() + CONFIG_PORTA_INTERVALO_STATUS_MS * 1000LL;
+    int64_t proxima_tag = 0;
     while (true) {
         uint8_t buf[256];
         sx1276_rx_info_t info;
@@ -197,6 +251,24 @@ void app_main(void)
             s_servo_solta_us = 0;
             ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
             ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+        }
+        if (s_rfid_ok && agora >= proxima_tag) {
+            consultar_rfid();
+            proxima_tag = esp_timer_get_time() + 100 * 1000LL;
+        }
+        static int64_t proximo_log_rfid;
+        if (s_rfid_ok && agora >= proximo_log_rfid) {
+            proximo_log_rfid = agora + 60 * 1000 * 1000LL; /* resumo do leitor (diagnóstico) */
+            ESP_LOGI(TAG, "rfid: consultas %lu, respostas da tag %lu (invalidas %lu), anticolisao falhou %lu, UIDs %lu, "
+                          "erros %lu (ultimo ErrorReg 0x%02x, ComIrq 0x%02x), versao agora 0x%02x",
+                     (unsigned long)rc522_estat.consultas, (unsigned long)rc522_estat.atqa,
+                     (unsigned long)rc522_estat.atqa_invalido, (unsigned long)rc522_estat.anticolisao_falhou,
+                     (unsigned long)rc522_estat.uids, (unsigned long)rc522_estat.erros, rc522_estat.ultimo_erro,
+                     rc522_estat.ultimo_irq, rc522_versao());
+        }
+        if (s_azul_ate_us && agora >= s_azul_ate_us) {
+            s_azul_ate_us = 0;
+            saida(CONFIG_PORTA_PIN_LED_AZUL, 0);
         }
         if (s_buzzer_ate_us && agora >= s_buzzer_ate_us) {
             s_buzzer_ate_us = 0;

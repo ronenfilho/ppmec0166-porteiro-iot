@@ -25,6 +25,14 @@ Medido em 30/out/2026, com as placas a cerca de 1 m de distância: o ABRIR foi c
 
 Todos testados juntos em 31/out/2026, com o ABRIR vindo do S3 pelo rádio: o ACK chegou em cerca de 130 ms, e o DevKit não reiniciou ao acionar o servo e o relé, alimentado pela USB.
 
+| Leitor RFID RC522 (SDA / SCK / MOSI / MISO / RST) | 5 / 18 / 23 / 19 / 27 | No **SPI3**, separado do rádio (SPI2). O **3.3V** vai na linha de 3,3 V da protoboard, puxada do 3V3 do DevKit ou do shield (**nunca 5 V**), e o IRQ fica solto. SPI a **1 MHz**: a 4 MHz, com jumpers, a leitura falhava |
+
+**Leitor RFID (31/out/2026).** O módulo é um clone do MFRC522 (VersionReg `0x12`), com o ganho de recepção no máximo (48 dB). Ele lê UIDs de 4, 7 e 10 bytes pela seleção em cascata. Foram testados a tag do kit (`19C0FDA3`, 4 bytes) e um cartão de 7 bytes (`5A16CC72184189`): 37 leituras em 452 consultas, sem erro. A cada tag lida, o nó dá um bip de 60 ms, acende o LED azul por 300 ms e envia o UID ao porteiro num quadro `RFID` autenticado. A mesma tag só é reenviada depois de 2 s.
+
+Se o leitor não responder no boot, o log mostra o nível de cada pino e testa todas as trocas de fios. Foi assim que dois problemas apareceram:
+- **leitura `0x00` com os pinos soltos:** o RC522 estava sem alimentação (LED vermelho apagado);
+- **pino RST solto:** o chip fica desligado mesmo com o LED aceso.
+
 **Alimentação dos módulos:** pelo barramento da protoboard, com o VIN do DevKit na linha + (5 V) e o GND na linha −. O relé, o servo e o buzzer usam a linha +, e o LED RGB só usa o GND. Um capacitor de 100–470 µF entre as linhas segura os picos do servo.
 
 ## Compilar e gravar
