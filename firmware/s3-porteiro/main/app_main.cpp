@@ -13,6 +13,7 @@
 #include "porteiro.hpp"
 #include "secrets.h"
 #include "sinc_mqtt.hpp"
+#include "lora_porta.hpp"
 #include "web_server.hpp"
 
 static const char *TAG = "s3_porteiro";
@@ -34,6 +35,7 @@ extern "C" void app_main(void)
     init_nvs();
     ESP_ERROR_CHECK(porteiro::init());
     coleta_serial_start(); // antes do Wi-Fi: a coleta pela USB não depende de rede
+    lora_start();          // enlace com o nó da porta; não depende de rede nem do servidor
 
 #if CONFIG_PORTEIRO_RUN_BENCHMARK
     run_benchmark();

@@ -9,6 +9,7 @@
 #include "esp_timer.h"
 #include "porteiro.hpp"
 #include "sinc_mqtt.hpp"
+#include "lora_porta.hpp"
 #include "secrets.h"
 #include <cstdlib>
 #include <cstring>
@@ -329,6 +330,21 @@ esp_err_t get_status(httpd_req_t *req)
     cJSON_AddNumberToObject(j, "limiar_padrao", porteiro::limiar_padrao());
     cJSON_AddNumberToObject(j, "max_upload_kb", CONFIG_PORTEIRO_MAX_UPLOAD_KB);
     add_memoria(j);
+    LoraEstado l = lora_estado();
+    cJSON *lj = cJSON_AddObjectToObject(j, "lora");
+    char v[12];
+    snprintf(v, sizeof(v), "0x%02x", (unsigned)(l.versao < 0 ? 0 : l.versao & 0xff));
+    cJSON_AddStringToObject(lj, "versao", v);
+    cJSON_AddBoolToObject(lj, "ok", l.ok);
+    cJSON_AddNumberToObject(lj, "enviados", l.enviados);
+    cJSON_AddNumberToObject(lj, "recebidos", l.recebidos);
+    cJSON_AddStringToObject(lj, "ultimo", l.ultimo.c_str());
+    cJSON_AddNumberToObject(lj, "rssi_dbm", l.rssi);
+    cJSON_AddNumberToObject(lj, "snr_db", l.snr);
+    cJSON_AddNumberToObject(lj, "segundos_desde_ultimo", l.segundos_desde_ultimo);
+    cJSON_AddStringToObject(lj, "pinos", l.pinos.c_str());
+    cJSON_AddStringToObject(lj, "continuidade", l.continuidade.c_str());
+    cJSON_AddStringToObject(lj, "sonda", l.sonda.c_str());
     return enviar_json(req, j);
 }
 

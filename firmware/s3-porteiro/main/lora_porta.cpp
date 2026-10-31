@@ -1,0 +1,261 @@
+#include "lora_porta.hpp"
+
+#include "driver/gpio.h"
+#include "esp_log.h"
+#include "esp_rom_sys.h"
+#include "esp_mac.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "sx1276.h"
+#include <cstdio>
+#include <cstring>
+
+static const char *TAG = "lora";
+
+namespace {
+
+// Tudo na fileira de bornes 9-14 da placa base. (O GPIO 13 "preso em 0" de 30/out era um fio mal ligado, não a placa.)
+constexpr int PIN_SCK = 12, PIN_MOSI = 11, PIN_MISO = 13, PIN_NSS = 10, PIN_RST = 9;
+constexpr int INTERVALO_HELLO_MS = 10000;
+
+SemaphoreHandle_t s_mutex;
+LoraEstado s_estado;
+int64_t s_ultimo_rx_us = 0;
+
+struct Trava {
+    Trava() { xSemaphoreTake(s_mutex, portMAX_DELAY); }
+    ~Trava() { xSemaphoreGive(s_mutex); }
+};
+
+// Primeira versão (validação da ligação e do enlace): envia "hello" periódico e registra o que receber.
+// O comando ABRIR (com AES-128 e contador) vem na sequência.
+void tarefa(void *)
+{
+    uint8_t mac[6];
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    char id[8];
+    snprintf(id, sizeof(id), "%02X%02X", mac[4], mac[5]);
+    int n = 0;
+    int64_t proximo = esp_timer_get_time();
+    sx1276_receber();
+    while (true) {
+        uint8_t buf[256];
+        sx1276_rx_info_t info;
+        if (sx1276_ler_pacote(buf, sizeof(buf) - 1, &info)) {
+            buf[info.len] = 0;
+            {
+                Trava t;
+                s_estado.recebidos++;
+                s_estado.ultimo.assign((const char *)buf, info.len);
+                s_estado.rssi = info.rssi_dbm;
+                s_estado.snr = info.snr_db;
+                s_ultimo_rx_us = esp_timer_get_time();
+            }
+            ESP_LOGI(TAG, "recebido \"%s\" (%u B, RSSI %d dBm, SNR %.1f dB%s)", (const char *)buf, (unsigned)info.len,
+                     info.rssi_dbm, info.snr_db, info.crc_ok ? "" : ", CRC ruim");
+        }
+        if (esp_timer_get_time() >= proximo) {
+            char msg[48];
+            int len = snprintf(msg, sizeof(msg), "hello #%d de porteiro-%s", n++, id);
+            float airtime = 0;
+            if (sx1276_enviar((const uint8_t *)msg, len, 3000, &airtime) == ESP_OK) {
+                Trava t;
+                s_estado.enviados++;
+            }
+            sx1276_receber();
+            // sorteio de até 1 s: evita transmitir sempre junto com o outro nó
+            proximo = esp_timer_get_time() + (INTERVALO_HELLO_MS + esp_random() % 1000) * 1000LL;
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
+
+// Sonda de montagem (só quando o rádio não respondeu): todos os GPIOs livres do N16R8 como entrada com pull-up, lidos a
+// cada 20 ms. Encostando um fio de GND em cada pino do shield, a sequência mostra em qual GPIO do S3 aquele pino chega.
+// Fora da lista: 0/3/45/46 (strapping), 19/20 (USB), 26-37 (flash e PSRAM), 43/44 (UART0).
+void tarefa_sonda(void *)
+{
+    const int P[] = {1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39, 40, 41, 42, 47, 48};
+    for (int p : P) {
+        gpio_reset_pin((gpio_num_t)p);
+        gpio_set_direction((gpio_num_t)p, GPIO_MODE_INPUT);
+        gpio_set_pull_mode((gpio_num_t)p, GPIO_PULLUP_ONLY);
+    }
+    vTaskDelay(pdMS_TO_TICKS(50));
+    std::string base, seq;
+    bool antes[64] = {};
+    for (int p : P) {
+        antes[p] = gpio_get_level((gpio_num_t)p) == 0;
+        if (antes[p]) {
+            base += " " + std::to_string(p);
+        }
+    }
+    int ultimo = -1;
+    while (true) {
+        std::string agora;
+        for (int p : P) {
+            bool zero = gpio_get_level((gpio_num_t)p) == 0;
+            if (zero) {
+                agora += " " + std::to_string(p);
+            }
+            if (zero && !antes[p] && p != ultimo) {
+                seq += " " + std::to_string(p);
+                ultimo = p;
+                ESP_LOGI(TAG, "sonda: GPIO %d foi a 0", p);
+            }
+            antes[p] = zero;
+        }
+        {
+            Trava t;
+            s_estado.sonda = "em 0 no boot:" + (base.empty() ? std::string(" nenhum") : base) +
+                             " | em 0 agora:" + (agora.empty() ? std::string(" nenhum") : agora) +
+                             " | sequencia:" + (seq.empty() ? std::string(" nenhuma") : seq);
+        }
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
+
+} // namespace
+
+// Teste de montagem dos GPIOs 9 a 14, antes de qualquer SPI:
+// - cada pino como entrada com pull-up e depois pull-down: "0" fixo = preso ao GND, "1" fixo = preso ao 3V3, "~" = solto
+//   (ou entrada de alta impedância do rádio);
+// - cada pino em nível alto e depois baixo, com os outros como entrada com pull-down/pull-up: quem acompanha está em
+//   curto com ele (ou ligado a ele pelo rádio).
+static std::string testar_continuidade()
+{
+    const int P[] = {8, 9, 10, 11, 12, 13, 14, 21};
+    auto entrada = [](int p, bool sobe) {
+        gpio_reset_pin((gpio_num_t)p);
+        gpio_set_direction((gpio_num_t)p, GPIO_MODE_INPUT);
+        gpio_set_pull_mode((gpio_num_t)p, sobe ? GPIO_PULLUP_ONLY : GPIO_PULLDOWN_ONLY);
+    };
+    std::string r = "niveis:";
+    for (int p : P) {
+        entrada(p, true);
+        esp_rom_delay_us(200);
+        int a = gpio_get_level((gpio_num_t)p);
+        entrada(p, false);
+        esp_rom_delay_us(200);
+        int b = gpio_get_level((gpio_num_t)p);
+        char c = (a && b) ? '1' : (!a && !b) ? '0' : '~';
+        r += " " + std::to_string(p) + "=" + c;
+    }
+    r += " | curtos:";
+    bool algum = false;
+    for (int d : P) {
+        for (int q : P) {
+            if (q == d) {
+                continue;
+            }
+            // d em alto com q puxado para baixo, e d em baixo com q puxado para cima: q acompanha d nos dois casos?
+            entrada(q, false);
+            gpio_reset_pin((gpio_num_t)d);
+            gpio_set_direction((gpio_num_t)d, GPIO_MODE_OUTPUT);
+            gpio_set_level((gpio_num_t)d, 1);
+            esp_rom_delay_us(200);
+            int alto = gpio_get_level((gpio_num_t)q);
+            entrada(q, true);
+            gpio_set_level((gpio_num_t)d, 0);
+            esp_rom_delay_us(200);
+            int baixo = gpio_get_level((gpio_num_t)q);
+            if (alto == 1 && baixo == 0) {
+                r += " " + std::to_string(d) + "->" + std::to_string(q);
+                algum = true;
+            }
+            entrada(d, false);
+        }
+    }
+    if (!algum) {
+        r += " nenhum";
+    }
+    for (int p : P) {
+        gpio_reset_pin((gpio_num_t)p);
+    }
+    return r;
+}
+
+void lora_start()
+{
+    s_mutex = xSemaphoreCreateMutex();
+    s_estado.continuidade = testar_continuidade();
+    ESP_LOGI(TAG, "montagem: %s", s_estado.continuidade.c_str());
+    sx1276_reset(PIN_RST);
+    // Diagnóstico da montagem: tenta a pinagem prevista; se o rádio não responder (versão 0x12), procura a ligação
+    // certa entre os GPIOs 9 a 14, testando SCK, MISO, MOSI e NSS em todas as atribuições (360, poucos ms cada).
+    // Os pinos fora da tentativa ficam como entrada; o RST do SX1276 tem pull-up interno e pode ficar solto.
+    uint8_t versao = 0;
+    esp_err_t err = sx1276_spi_init(PIN_SCK, PIN_MISO, PIN_MOSI, PIN_NSS, &versao);
+    char b[96];
+    snprintf(b, sizeof(b), "prevista SCK %d MISO %d MOSI %d NSS %d -> 0x%02x", PIN_SCK, PIN_MISO, PIN_MOSI, PIN_NSS,
+             versao);
+    s_estado.pinos = b;
+    if (err != ESP_OK) {
+        sx1276_spi_deinit();
+        const int P[] = {8, 9, 10, 11, 12, 13, 14, 21};
+        int lidas[256] = {0};
+        bool achou = false;
+        constexpr int NP = sizeof(P) / sizeof(P[0]);
+        for (int a = 0; a < NP && !achou; a++)
+            for (int m = 0; m < NP && !achou; m++)
+                for (int o = 0; o < NP && !achou; o++)
+                    for (int c = 0; c < NP && !achou; c++) {
+                        if (a == m || a == o || a == c || m == o || m == c || o == c) {
+                            continue;
+                        }
+                        for (int p : P) {
+                            gpio_reset_pin((gpio_num_t)p);
+                            gpio_set_direction((gpio_num_t)p, GPIO_MODE_INPUT);
+                        }
+                        if (sx1276_spi_init(P[a], P[m], P[o], P[c], &versao) == ESP_OK) {
+                            snprintf(b, sizeof(b), "encontrada SCK %d MISO %d MOSI %d NSS %d -> 0x12", P[a], P[m], P[o],
+                                     P[c]);
+                            s_estado.pinos = b;
+                            ESP_LOGW(TAG, "%s (diferente da prevista)", b);
+                            achou = true;
+                            err = ESP_OK;
+                            break;
+                        }
+                        lidas[versao]++;
+                        sx1276_spi_deinit();
+                    }
+        if (!achou) {
+            std::string r = s_estado.pinos + "; varredura dos GPIOs 8-14 e 21 sem 0x12, leituras:";
+            for (int v = 0; v < 256; v++) {
+                if (lidas[v]) {
+                    snprintf(b, sizeof(b), " 0x%02x x%d", v, lidas[v]);
+                    r += b;
+                }
+            }
+            s_estado.pinos = r;
+        }
+    }
+    s_estado.versao = versao;
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "SX1276 nao respondeu em nenhuma pinagem: conferir 3V3, GND, NSS (10) e RST (9)");
+        xTaskCreatePinnedToCore(tarefa_sonda, "lora_sonda", 4096, nullptr, 2, nullptr, 0);
+        return;
+    }
+    sx1276_config_t cfg = {.freq_khz = 915000, .sf = 7, .tx_power = 14};
+    if (sx1276_configurar(&cfg) != ESP_OK) {
+        ESP_LOGE(TAG, "falha ao configurar o SX1276");
+        return;
+    }
+    s_estado.ok = true;
+    ESP_LOGI(TAG, "SX1276 encontrado (versao 0x%02x): 915 MHz, SF7, 14 dBm", versao);
+    xTaskCreatePinnedToCore(tarefa, "lora", 4096, nullptr, 3, nullptr, 0);
+}
+
+LoraEstado lora_estado()
+{
+    if (!s_mutex) {
+        return {};
+    }
+    Trava t;
+    LoraEstado e = s_estado;
+    e.segundos_desde_ultimo = s_ultimo_rx_us ? (esp_timer_get_time() - s_ultimo_rx_us) / 1e6f : -1;
+    return e;
+}

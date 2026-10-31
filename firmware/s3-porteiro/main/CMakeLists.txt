@@ -17,7 +17,8 @@ set(requires    human_face_recognition
                 mbedtls
                 esp_https_server
                 mqtt
-                esp_app_format)
+                esp_app_format
+                esp_driver_spi)
 
 file(GLOB embed_files "${PROJECT_DIR}/faces/*.jpg")
 
