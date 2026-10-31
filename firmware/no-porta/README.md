@@ -18,7 +18,14 @@ Medido em 30/out/2026, com as placas a cerca de 1 m de distância: o ABRIR foi c
 |---|---|---|
 | LoRa SCK / MISO / MOSI / CS / RST | 14 / 13 / 12 / 15 / 32 | O shield vai encaixado. São os mesmos pinos do `lora-hello-word` |
 | LED da placa | 2 | Aceso com a porta aberta |
-| Relé, LED RGB, buzzer | `menuconfig` → *No da porta* | Valor −1 = não ligado (é o padrão até a montagem) |
+| Relé KY-019 (S) | 26 | **+** no VIN (5 V da USB; a bobina é de 5 V, não usar o 3V3) e **−** no GND. Aciona em nível alto. Ligado e testado em 30/out/2026: clica ao abrir e ao fechar. |
+| LED RGB KY-016 (R / G / B) | 16 / 17 / 4 | **−** no GND. Verde durante a abertura. Ligado em 31/out/2026: pela posição dos pinos, o verde e o azul vieram trocados, então confira a cor que acende antes de fixar os fios |
+| Buzzer ativo KY-012 (S) | 33 | **−** no GND e **pino do meio solto**: o módulo não tem transistor, e 5 V no meio poderiam chegar ao GPIO. Bip de 150 ms ao abrir |
+| Servo SG90 (sinal) | 25 | Vermelho no 5 V, marrom no GND. Vai de 0° (trancada) a 90° (aberta) e recebe pulso só por 0,6 s a cada movimento |
+
+Todos testados juntos em 31/out/2026, com o ABRIR vindo do S3 pelo rádio: o ACK chegou em cerca de 130 ms, e o DevKit não reiniciou ao acionar o servo e o relé, alimentado pela USB.
+
+**Alimentação dos módulos:** pelo barramento da protoboard, com o VIN do DevKit na linha + (5 V) e o GND na linha −. O relé, o servo e o buzzer usam a linha +, e o LED RGB só usa o GND. Um capacitor de 100–470 µF entre as linhas segura os picos do servo.
 
 ## Compilar e gravar
 

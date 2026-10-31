@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "driver/gpio.h"
+#include "driver/ledc.h"
 #include "enlace.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -34,6 +35,37 @@ static void saida(int pino, int nivel)
     }
 }
 
+/* Servo SG90: PWM de 50 Hz pelo LEDC, pulso de 0,5 ms (0°) a 2,4 ms (180°). Depois de chegar ao ângulo, o pulso é
+   cortado: o servo fica parado (a trava não tem carga) e não puxa corrente da USB à toa, o que poderia reiniciar a placa. */
+#define SERVO_RES LEDC_TIMER_14_BIT
+#define SERVO_PERIODO_US 20000
+static int64_t s_servo_solta_us;
+
+static void servo(int graus)
+{
+    if (CONFIG_PORTA_PIN_SERVO < 0) {
+        return;
+    }
+    uint32_t us = 500 + (uint32_t)graus * 1900 / 180;
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, us * (1 << 14) / SERVO_PERIODO_US);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+    s_servo_solta_us = esp_timer_get_time() + 600 * 1000LL;
+}
+
+static void configurar_servo(void)
+{
+    if (CONFIG_PORTA_PIN_SERVO < 0) {
+        return;
+    }
+    ledc_timer_config_t t = {.speed_mode = LEDC_LOW_SPEED_MODE, .duty_resolution = SERVO_RES,
+                             .timer_num = LEDC_TIMER_0, .freq_hz = 50, .clk_cfg = LEDC_AUTO_CLK};
+    ESP_ERROR_CHECK(ledc_timer_config(&t));
+    ledc_channel_config_t c = {.gpio_num = CONFIG_PORTA_PIN_SERVO, .speed_mode = LEDC_LOW_SPEED_MODE,
+                               .channel = LEDC_CHANNEL_0, .timer_sel = LEDC_TIMER_0, .duty = 0};
+    ESP_ERROR_CHECK(ledc_channel_config(&c));
+    servo(CONFIG_PORTA_SERVO_FECHADO_GRAUS); /* começa trancada */
+}
+
 static void configurar_saidas(void)
 {
     const int pinos[] = {CONFIG_PORTA_PIN_LED_PLACA, CONFIG_PORTA_PIN_RELE, CONFIG_PORTA_PIN_LED_VERDE,
@@ -54,6 +86,7 @@ static void porta(bool aberta)
     saida(CONFIG_PORTA_PIN_LED_PLACA, aberta);
     saida(CONFIG_PORTA_PIN_RELE, aberta == CONFIG_PORTA_RELE_ATIVO_ALTO);
     saida(CONFIG_PORTA_PIN_LED_VERDE, aberta);
+    servo(aberta ? CONFIG_PORTA_SERVO_ABERTO_GRAUS : CONFIG_PORTA_SERVO_FECHADO_GRAUS);
     if (aberta) {
         s_aberturas++;
         s_fecha_us = esp_timer_get_time() + CONFIG_PORTA_TEMPO_ABERTA_MS * 1000LL;
@@ -130,6 +163,7 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(err);
     configurar_saidas();
+    configurar_servo();
 
     sx1276_reset(CONFIG_LORA_PIN_RST);
     uint8_t versao = 0;
@@ -159,6 +193,11 @@ void app_main(void)
             tratar(buf, &info);
         }
         int64_t agora = esp_timer_get_time();
+        if (s_servo_solta_us && agora >= s_servo_solta_us) {
+            s_servo_solta_us = 0;
+            ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
+            ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+        }
         if (s_buzzer_ate_us && agora >= s_buzzer_ate_us) {
             s_buzzer_ate_us = 0;
             saida(CONFIG_PORTA_PIN_BUZZER, 0);

@@ -25,23 +25,34 @@ menu "No da porta"
         int "LED da placa (porta aberta)"
         default 2
     config PORTA_PIN_RELE
-        int "Rele (fechadura simulada)"
-        default -1
+        int "Rele KY-019 (fechadura simulada; -1 = nao ligado)"
+        default 26
     config PORTA_RELE_ATIVO_ALTO
         bool "Rele aciona em nivel alto"
         default y
     config PORTA_PIN_LED_VERDE
-        int "LED RGB: verde"
-        default -1
+        int "LED RGB KY-016: verde"
+        default 17
     config PORTA_PIN_LED_VERMELHO
-        int "LED RGB: vermelho"
-        default -1
+        int "LED RGB KY-016: vermelho"
+        default 16
     config PORTA_PIN_LED_AZUL
-        int "LED RGB: azul"
-        default -1
+        int "LED RGB KY-016: azul"
+        default 4
     config PORTA_PIN_BUZZER
-        int "Buzzer ativo"
-        default -1
+        int "Buzzer ativo KY-012"
+        default 33
+    config PORTA_PIN_SERVO
+        int "Servo SG90 (trava fisica; -1 = nao ligado)"
+        default 25
+    config PORTA_SERVO_FECHADO_GRAUS
+        int "Servo: angulo com a porta trancada"
+        range 0 180
+        default 0
+    config PORTA_SERVO_ABERTO_GRAUS
+        int "Servo: angulo com a porta destrancada"
+        range 0 180
+        default 90
     config PORTA_TEMPO_ABERTA_MS
         int "Tempo com a porta aberta (ms)"
         default 3000
