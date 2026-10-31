@@ -151,6 +151,14 @@ def criar_app(cfg: Config | None = None, ponte=None, extrator=None):
     def eventos(limite: int = 100):
         return estado["banco"].listar_eventos(min(max(limite, 1), 1000))
 
+    @app.post("/api/porta/abrir", dependencies=[Depends(admin)])
+    def abrir_porta():
+        p = estado["ponte"]
+        if not getattr(p, "conectado", False):
+            raise HTTPException(503, "broker MQTT desconectado")
+        p.abrir_porta()
+        return {"pedido": "ABRIR enviado ao porteiro"}
+
     @app.get("/api/nos", dependencies=[Depends(admin)])
     def nos():
         return estado["banco"].listar_nos()

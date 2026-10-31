@@ -3,182 +3,925 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Porteiro IoT — Central</title>
+<title>Porteiro IoT · Central</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root { --fundo:#f5f6f8; --cartao:#fff; --texto:#1d2330; --suave:#667085; --borda:#e3e6ec; --acento:#1f6feb;
-          --ok:#1a7f37; --erro:#c62828; }
-  @media (prefers-color-scheme: dark) {
-    :root { --fundo:#0f1218; --cartao:#171b23; --texto:#e6e9ef; --suave:#98a2b3; --borda:#2a303b; --acento:#4c8dff;
-            --ok:#3fb950; --erro:#ff6b6b; }
+  :root {
+    --bg: #f7f7f8; --surface: #ffffff; --surface-2: #f1f1f3; --hover: #ececef;
+    --border: #e4e4e7; --border-strong: #d4d4d8;
+    --text: #18181b; --text-2: #52525b; --text-3: #6b6b74;
+    --accent: #4b55c8; --accent-hover: #3f48b3; --accent-soft: #eceefc; --on-accent: #ffffff;
+    --ok: #15803d; --ok-soft: #e8f5ec; --on-danger: #ffffff; --danger: #c42b2b; --danger-soft: #fbeceb; --warn: #a15c07; --warn-soft: #fdf3e2;
+    --shadow-sheet: -12px 0 32px rgb(15 15 20 / .10), -2px 0 6px rgb(15 15 20 / .06);
+    --shadow-pop: 0 8px 24px rgb(15 15 20 / .12), 0 2px 6px rgb(15 15 20 / .06);
+    --radius: 8px; --radius-sm: 6px;
+    color-scheme: light;
   }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0c0c0e; --surface: #141417; --surface-2: #101013; --hover: #1d1d21;
+      --border: #26262b; --border-strong: #34343a;
+      --text: #ececef; --text-2: #a3a3ad; --text-3: #8d8d97;
+      --accent: #8189f0; --accent-hover: #959cf3; --accent-soft: #1d1f3a; --on-accent: #0c0c0e;
+      --ok: #4cc576; --ok-soft: #10281a; --on-danger: #0c0c0e; --danger: #f07171; --danger-soft: #2e1414; --warn: #e9b04c; --warn-soft: #2c2110;
+      --shadow-sheet: -12px 0 32px rgb(0 0 0 / .5), -2px 0 6px rgb(0 0 0 / .4);
+      --shadow-pop: 0 8px 24px rgb(0 0 0 / .5), 0 2px 6px rgb(0 0 0 / .4);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0c0c0e; --surface: #141417; --surface-2: #101013; --hover: #1d1d21;
+    --border: #26262b; --border-strong: #34343a;
+    --text: #ececef; --text-2: #a3a3ad; --text-3: #8d8d97;
+    --accent: #8189f0; --accent-hover: #959cf3; --accent-soft: #1d1f3a; --on-accent: #0c0c0e;
+    --ok: #4cc576; --ok-soft: #10281a; --on-danger: #0c0c0e; --danger: #f07171; --danger-soft: #2e1414; --warn: #e9b04c; --warn-soft: #2c2110;
+    --shadow-sheet: -12px 0 32px rgb(0 0 0 / .5), -2px 0 6px rgb(0 0 0 / .4);
+    --shadow-pop: 0 8px 24px rgb(0 0 0 / .5), 0 2px 6px rgb(0 0 0 / .4);
+    color-scheme: dark;
+  }
+
   * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--fundo);
-         color:var(--texto); }
-  header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px;
-           border-bottom:1px solid var(--borda); background:var(--cartao); position:sticky; top:0; }
-  h1 { font-size:17px; margin:0; }
-  h2 { font-size:15px; margin:0 0 12px; }
-  main { max-width:1100px; margin:0 auto; padding:16px; display:grid; gap:16px;
-         grid-template-columns: minmax(0, 360px) minmax(0, 1fr); }
-  @media (max-width: 820px) { main { grid-template-columns: minmax(0, 1fr); } }
-  section { background:var(--cartao); border:1px solid var(--borda); border-radius:10px; padding:16px; }
-  label { display:block; font-size:13px; color:var(--suave); margin:10px 0 4px; }
-  input[type=text], input[type=file] { width:100%; padding:9px 10px; border:1px solid var(--borda);
-         border-radius:8px; background:transparent; color:inherit; font:inherit; }
-  .termo { font-size:12.5px; color:var(--suave); border:1px solid var(--borda); border-radius:8px; padding:10px;
-           margin-top:12px; }
-  .termo label { display:flex; gap:8px; align-items:flex-start; color:var(--texto); font-size:13px; margin:8px 0 0; }
-  button { font:inherit; border:0; border-radius:8px; padding:9px 14px; background:var(--acento); color:#fff;
-           cursor:pointer; }
-  button.leve { background:transparent; color:var(--suave); border:1px solid var(--borda); padding:5px 9px;
-                font-size:13px; }
-  button.perigo { color:var(--erro); }
-  button:disabled { opacity:.6; cursor:wait; }
-  #enviar { width:100%; margin-top:14px; }
-  #msg { min-height:20px; margin-top:10px; font-size:13.5px; }
-  .ok { color:var(--ok); } .erro { color:var(--erro); }
-  #previa { display:none; width:100%; max-height:220px; object-fit:contain; margin-top:8px; border-radius:8px; }
-  .lista { display:grid; gap:10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  .pessoa { border:1px solid var(--borda); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
-  .pessoa img { width:100%; aspect-ratio:1; object-fit:cover; background:var(--borda); }
-  .pessoa .info { padding:8px 10px; display:grid; gap:4px; font-size:13px; }
-  .pessoa .nome { font-weight:600; font-size:14px; overflow-wrap:anywhere; }
-  .pessoa .acoes { display:flex; gap:6px; flex-wrap:wrap; }
-  .suave { color:var(--suave); }
-  .selo { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--suave); }
-  .ponto { width:9px; height:9px; border-radius:50%; background:var(--erro); }
-  .ponto.on { background:var(--ok); }
-  .tabela { width:100%; overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--borda); white-space:nowrap; }
-  th { color:var(--suave); font-weight:500; }
-  .col2 { display:grid; gap:16px; }
-  .nos { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 "Geist", system-ui, sans-serif;
+         font-feature-settings: "ss01"; -webkit-font-smoothing: antialiased; }
+  ::selection { background: var(--accent-soft); color: var(--text); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  a { color: inherit; }
+  .mono, .num { font-family: "Geist Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .num { font-family: inherit; }
+  svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75;
+          stroke-linecap: round; stroke-linejoin: round; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  [hidden] { display: none !important; }
+
+  /* ---------- estrutura ---------- */
+  .app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+  .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 4px;
+          padding: 14px 10px; background: var(--surface-2); border-right: 1px solid var(--border); }
+  .marca { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; }
+  .marca .sinal { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center;
+                  background: var(--text); color: var(--bg); }
+  .marca .sinal svg.i { width: 17px; height: 17px; stroke-width: 2; }
+  .marca b { display: block; font-weight: 600; font-size: 14px; line-height: 1.2; }
+  .marca small { display: block; color: var(--text-3); font-size: 12px; }
+  .nav a { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: var(--radius-sm);
+           color: var(--text-2); text-decoration: none; font-weight: 500; transition: background .15s, color .15s; }
+  .nav a:hover { background: var(--hover); color: var(--text); }
+  .nav a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+  .nav a .cont { margin-left: auto; font-size: 12px; color: var(--text-3); }
+  .side .rodape { margin-top: auto; display: grid; gap: 2px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .side .rodape a, .side .rodape button { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px;
+           border-radius: var(--radius-sm); color: var(--text-2); text-decoration: none; background: none; border: 0;
+           font: inherit; font-weight: 500; cursor: pointer; text-align: left; width: 100%; }
+  .side .rodape a:hover, .side .rodape button:hover { background: var(--hover); color: var(--text); }
+  .side .rodape .ext { margin-left: auto; width: 13px; height: 13px; color: var(--text-3); }
+  .broker { display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 12px; color: var(--text-3); }
+
+  main { min-width: 0; }
+  .topo { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+          padding: 28px 32px 20px; max-width: 1240px; }
+  .topo h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
+  .topo p { margin: 4px 0 0; color: var(--text-2); }
+  .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+  .conteudo { padding: 0 32px 48px; max-width: 1240px; display: grid; gap: 24px; }
+
+  /* ---------- controles ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 13px;
+         border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+         font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s, opacity .15s; }
+  .btn:hover { background: var(--hover); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primario { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.primario:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.perigo { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+  .btn.perigo:hover:not(:disabled) { filter: brightness(.95); }
+  .btn.leve { border-color: transparent; background: none; color: var(--text-2); }
+  .btn.leve:hover { background: var(--hover); color: var(--text); }
+  .btn.peq { height: 28px; padding: 0 9px; font-size: 13px; }
+  .btn.icone { width: 30px; padding: 0; }
+  .btn .giro { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+               animation: giro .7s linear infinite; }
+  @keyframes giro { to { transform: rotate(360deg); } }
+
+  input[type=text], input[type=search], select {
+    height: 34px; width: 100%; padding: 0 11px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--text); font: inherit; transition: border-color .15s, box-shadow .15s; }
+  input::placeholder { color: var(--text-3); }
+  input[type=text]:focus, input[type=search]:focus, select:focus { outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft); }
+  input[aria-invalid="true"] { border-color: var(--danger); }
+  .busca { position: relative; width: 260px; max-width: 100%; }
+  .busca svg.i { position: absolute; left: 10px; top: 9px; color: var(--text-3); }
+  .busca input { padding-left: 32px; }
+  .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--radius-sm); background: var(--surface-2);
+         border: 1px solid var(--border); }
+  .seg button { height: 28px; padding: 0 11px; border: 0; border-radius: 5px; background: none; color: var(--text-2);
+                font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px var(--border); }
+
+  /* ---------- blocos ---------- */
+  .bloco { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+  .bloco > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px;
+                    border-bottom: 1px solid var(--border); }
+  .bloco > header h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .bloco > header a { color: var(--text-2); font-size: 13px; text-decoration: none; display: inline-flex; gap: 4px; align-items: center; }
+  .bloco > header a:hover { color: var(--text); }
+  .ferramentas { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .ferramentas .esq { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* faixa de estado dos dispositivos */
+  .faixa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .faixa > div { padding: 14px 16px; display: grid; gap: 3px; min-width: 0; }
+  .faixa > div + div { border-left: 1px solid var(--border); }
+  .faixa .rot { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
+  .faixa .val { font-weight: 600; font-size: 15px; }
+  .faixa .det { color: var(--text-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
+  .ponto.on { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .ponto.off { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+  .ponto.aviso { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+
+  /* números do dia */
+  .numeros { display: flex; flex-wrap: wrap; margin: 0; }
+  .numeros div { padding: 12px 20px 12px 16px; display: grid; gap: 1px; }
+  .numeros div + div { border-left: 1px solid var(--border); }
+  .numeros dt { color: var(--text-2); font-size: 12.5px; }
+  .numeros dd { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+  .numeros dd.ok { color: var(--ok); } .numeros dd.neg { color: var(--danger); }
+
+  .duas { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+
+  /* tabelas */
+  .tabela { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--text-3); padding: 9px 16px; white-space: nowrap;
+       border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; }
+  td { padding: 10px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr { transition: background .15s; }
+  tbody tr:hover { background: var(--surface-2); }
+  td.dir, th.dir { text-align: right; }
+  td.suave { color: var(--text-2); }
+  tr.novo { animation: novo 2.4s cubic-bezier(.16, 1, .3, 1); }
+  @keyframes novo { from { background: var(--accent-soft); } to { background: transparent; } }
+
+  .pessoa { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .pessoa .nome { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; flex: none; object-fit: cover; background: var(--surface-2);
+            border: 1px solid var(--border); display: inline-grid; place-items: center; font-size: 11px; font-weight: 600;
+            color: var(--text-2); overflow: hidden; }
+  .avatar.vazio { border-style: dashed; color: var(--text-3); }
+  .avatar.g { width: 36px; height: 36px; font-size: 13px; }
+
+  .selo { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px;
+          font-size: 12px; font-weight: 500; background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+  .selo.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+  .selo.neg { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+  .selo.aviso { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  .selo svg.i { width: 13px; height: 13px; stroke-width: 2.2; }
+  .metodo { display: inline-flex; align-items: center; gap: 7px; color: var(--text-2); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 4px 0 7px; border-radius: 5px;
+         font: 500 12px "Geist Mono", ui-monospace, monospace; background: var(--surface-2); border: 1px solid var(--border); }
+  .tag button { width: 18px; height: 18px; display: grid; place-items: center; border: 0; background: none; color: var(--text-3);
+                border-radius: 4px; cursor: pointer; padding: 0; }
+  .tag button:hover { background: var(--hover); color: var(--danger); }
+  .tag button svg.i { width: 12px; height: 12px; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .tag-form { display: inline-flex; gap: 6px; align-items: center; }
+  .tag-form input { width: 130px; height: 28px; font-family: "Geist Mono", ui-monospace, monospace; text-transform: uppercase; }
+  .linha-acoes { display: flex; gap: 4px; justify-content: flex-end; }
+
+  .vazio-msg { padding: 40px 16px; text-align: center; color: var(--text-2); display: grid; gap: 10px; justify-items: center; }
+  .vazio-msg b { color: var(--text); font-weight: 600; }
+  .esqueleto td { padding: 13px 16px; }
+  .esqueleto span { display: block; height: 10px; border-radius: 4px; background: var(--surface-2); width: 60%;
+                    animation: pulsa 1.4s ease-in-out infinite; }
+  @keyframes pulsa { 50% { opacity: .45; } }
+
+  /* lista lateral (dispositivos na visão geral) */
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; padding: 14px 16px; }
+  .kv dt { color: var(--text-2); }
+  .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dispositivos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+  .disp-cab { display: flex; align-items: center; gap: 12px; }
+  .disp-cab .ic { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2);
+                  border: 1px solid var(--border); color: var(--text-2); }
+  .disp-cab small { display: block; color: var(--text-3); font-size: 12.5px; font-weight: 400; }
+  .grupo-kv { border-top: 1px solid var(--border); }
+  .grupo-kv h3 { margin: 0; padding: 12px 16px 0; font-size: 12.5px; font-weight: 500; color: var(--text-3); }
+  details.bruto { border-top: 1px solid var(--border); }
+  details.bruto summary { padding: 10px 16px; cursor: pointer; color: var(--text-2); font-size: 13px; }
+  details.bruto pre { margin: 0; padding: 0 16px 14px; font: 12px/1.6 "Geist Mono", ui-monospace, monospace; color: var(--text-2);
+                      white-space: pre-wrap; word-break: break-all; }
+
+  /* ---------- folha de cadastro ---------- */
+  dialog { color: var(--text); }
+  dialog::backdrop { background: rgb(10 10 14 / .35); }
+  .folha { margin: 0 0 0 auto; height: 100%; max-height: 100%; width: min(480px, 100%); padding: 0; border: 0;
+           border-left: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-sheet); }
+  .folha[open] { display: flex; flex-direction: column; animation: entra .22s cubic-bezier(.16, 1, .3, 1); }
+  @keyframes entra { from { transform: translateX(24px); opacity: 0; } }
+  .folha > header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px;
+                    border-bottom: 1px solid var(--border); }
+  .folha > header h2 { margin: 0; font-size: 16px; font-weight: 600; outline: none; }
+  .folha form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .folha .corpo { flex: 1; overflow-y: auto; padding: 20px; display: grid; gap: 22px; align-content: start; }
+  .folha > form > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border);
+                    background: var(--surface); }
+  .campo { display: grid; gap: 6px; }
+  .campo > label, .campo > .rotulo { font-weight: 500; font-size: 13px; }
+  .campo .ajuda { color: var(--text-3); font-size: 12.5px; }
+  .campo .erro { color: var(--danger); font-size: 12.5px; }
+  .foto-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .palco { position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius); overflow: hidden; background: #0d0d10;
+           border: 1px solid var(--border); }
+  .palco video, .palco img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .palco video.espelho { transform: scaleX(-1); }
+  .palco .moldura { position: absolute; inset: 0; pointer-events: none; }
+  .palco .moldura ellipse { fill: none; stroke: rgb(255 255 255 / .85); stroke-width: 2; stroke-dasharray: 6 6; }
+  .palco .moldura path { fill: rgb(0 0 0 / .38); }
+  .palco .dica { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 12px; text-align: center; color: #fff;
+                 font-size: 12.5px; background: linear-gradient(transparent, rgb(0 0 0 / .55)); }
+  .palco .controles { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
+  .palco .controles .btn { background: rgb(20 20 24 / .7); border-color: rgb(255 255 255 / .18); color: #fff; }
+  .palco .estado { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
+                   color: #d4d4d8; font-size: 13px; gap: 12px; align-content: center; }
+  .solta { display: grid; place-items: center; gap: 8px; text-align: center; padding: 28px 16px; border: 1px dashed var(--border-strong);
+           border-radius: var(--radius); color: var(--text-2); cursor: pointer; transition: border-color .15s, background .15s; }
+  .solta:hover, .solta.sobre { border-color: var(--accent); background: var(--accent-soft); }
+  .solta b { color: var(--text); font-weight: 500; }
+  .foto-acoes { display: flex; gap: 8px; }
+  .termo { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 14px; display: grid; gap: 10px; }
+  .termo p { margin: 0; color: var(--text-2); font-size: 13px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; font-size: 13px; cursor: pointer; }
+  .check input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+  .alerta { display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--radius); font-size: 13px; }
+  .alerta.aviso { background: var(--warn-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
+  .alerta.erro { background: var(--danger-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); }
+  .alerta .lin { display: flex; gap: 10px; align-items: flex-start; }
+  .alerta .lin svg.i { margin-top: 2px; }
+  .alerta.aviso svg.i { color: var(--warn); } .alerta.erro svg.i { color: var(--danger); }
+  .alerta .botoes { display: flex; gap: 8px; }
+
+  /* confirmação */
+  .confirma { width: min(420px, calc(100% - 32px)); padding: 0; border: 1px solid var(--border); border-radius: 12px;
+              background: var(--surface); box-shadow: var(--shadow-pop); }
+  .confirma[open] { animation: surge .18s cubic-bezier(.16, 1, .3, 1); }
+  @keyframes surge { from { transform: scale(.97); opacity: 0; } }
+  .confirma .corpo { padding: 20px 20px 4px; }
+  .confirma h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+  .confirma p { margin: 0; color: var(--text-2); }
+  .confirma footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 20px 18px; }
+
+  /* avisos */
+  .avisos { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 8px; z-index: 10; width: min(380px, calc(100% - 40px)); }
+  .aviso-t { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius);
+             background: var(--text); color: var(--bg); box-shadow: var(--shadow-pop); font-size: 13px;
+             animation: surge .2s cubic-bezier(.16, 1, .3, 1); }
+  .aviso-t svg.i { margin-top: 2px; }
+  .aviso-t.erro svg.i { color: #f59a9a; }
+
+  /* ---------- telas pequenas ---------- */
+  .menu-movel { display: none; }
+  @media (max-width: 1080px) { .duas { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .ferramentas .esq { flex: 1 1 auto; }
+    .side { position: sticky; top: 0; z-index: 5; height: auto; flex-direction: row; align-items: center; gap: 4px;
+            padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--border); overflow-x: auto; }
+    .marca { padding: 0 8px 0 0; }
+    .marca small, .marca div { display: none; }
+    .nav { display: flex; gap: 2px; }
+    .nav a { white-space: nowrap; }
+    .nav a .cont { display: none; }
+    .side .rodape { margin: 0 0 0 auto; padding: 0; border: 0; display: flex; }
+    .side .rodape .rot-long, .broker { display: none; }
+    .topo { padding: 20px 16px 16px; }
+    .conteudo { padding: 0 16px 40px; }
+    .faixa { grid-template-columns: minmax(0, 1fr); }
+    .faixa > div + div { border-left: 0; border-top: 1px solid var(--border); }
+    .dispositivos { grid-template-columns: minmax(0, 1fr); }
+    .busca { width: 100%; }
+    .numeros div { flex: 1 1 33%; }
+    .numeros div + div { border-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Porteiro IoT — Central</h1>
-  <span class="selo"><span id="mqtt" class="ponto"></span><span id="saude">verificando…</span></span>
-</header>
-<main>
-  <section>
-    <h2>Novo cadastro</h2>
-    <form id="form">
-      <label for="nome">Nome</label>
-      <input id="nome" name="nome" type="text" required maxlength="60" autocomplete="off">
-      <label for="foto">Foto do rosto (uma pessoa, de frente)</label>
-      <input id="foto" name="foto" type="file" accept="image/*" capture="user" required>
-      <img id="previa" alt="Prévia da foto">
-      <label for="tag">Tag RFID (opcional, UID em hexadecimal)</label>
-      <input id="tag" name="tag" type="text" maxlength="32" placeholder="ex.: 04A1B2C3" autocomplete="off">
-      <div class="termo">
-        A foto e o vetor biométrico derivado dela ficam no servidor do porteiro, cifrados, só para controle de acesso.
-        Os dispositivos recebem apenas o vetor, nunca a foto. A exclusão do cadastro apaga foto, vetor e tags e retira a
-        pessoa de todos os dispositivos.
-        <label><input id="consentimento" name="consentimento" type="checkbox" value="true" required>
-          A pessoa cadastrada leu e consente com o uso da sua imagem para controle de acesso.</label>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-geral" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-pessoas" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-acessos" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-disp" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></symbol>
+  <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1"/></symbol>
+  <symbol id="i-porta" viewBox="0 0 24 24"><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.56v16.16a1 1 0 0 1-1.24.97L5 20V5.56a2 2 0 0 1 1.52-1.94l4-1A2 2 0 0 1 13 4.56z"/></symbol>
+  <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+  <symbol id="i-rosto" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/></symbol>
+  <symbol id="i-nfc" viewBox="0 0 24 24"><path d="M6 8.3a7.4 7.4 0 0 1 0 7.4"/><path d="M9.5 6.2a11.8 11.8 0 0 1 0 11.6"/><path d="M12.9 4.1a15.9 15.9 0 0 1 0 15.8"/><path d="M16.4 2a20.2 20.2 0 0 1 0 20"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M4.9 19.1a10 10 0 0 1 0-14.2"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
+  <symbol id="i-trocar" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.8 9.8 0 0 1 6.7 2.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.8 9.8 0 0 1-6.7-2.7L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-servidor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side" aria-label="Navegação">
+    <div class="marca">
+      <span class="sinal"><svg class="i"><use href="#i-rosto"/></svg></span>
+      <div><b>Porteiro IoT</b><small>Central</small></div>
+    </div>
+    <nav class="nav">
+      <a href="#/" data-rota="geral"><svg class="i"><use href="#i-geral"/></svg>Visão geral</a>
+      <a href="#/pessoas" data-rota="pessoas"><svg class="i"><use href="#i-pessoas"/></svg>Pessoas<span class="cont num" id="nav-pessoas"></span></a>
+      <a href="#/acessos" data-rota="acessos"><svg class="i"><use href="#i-acessos"/></svg>Acessos</a>
+      <a href="#/dispositivos" data-rota="dispositivos"><svg class="i"><use href="#i-disp"/></svg>Dispositivos</a>
+    </nav>
+    <div class="rodape">
+      <div class="broker" role="status"><span class="ponto" id="broker-ponto"></span><span id="broker-txt">Verificando o broker…</span></div>
+      <a id="link-grafana" href="#" target="_blank" rel="noopener"><svg class="i"><use href="#i-acessos"/></svg><span class="rot-long">Análises no Grafana</span><svg class="i ext"><use href="#i-ext"/></svg></a>
+      <button type="button" id="tema" aria-label="Alternar tema claro e escuro"><svg class="i"><use href="#i-lua"/></svg><span class="rot-long">Tema escuro</span></button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topo">
+      <div><h1 id="titulo">Visão geral</h1><p id="subtitulo"></p></div>
+      <div class="acoes">
+        <button class="btn" type="button" id="abrir-porta"><svg class="i"><use href="#i-porta"/></svg>Abrir porta</button>
+        <button class="btn primario" type="button" id="novo"><svg class="i"><use href="#i-mais"/></svg>Cadastrar pessoa</button>
       </div>
-      <button id="enviar" type="submit">Cadastrar</button>
-      <div id="msg" role="status"></div>
-    </form>
-  </section>
-  <div class="col2">
-    <section>
-      <h2>Pessoas cadastradas <span id="total" class="suave"></span></h2>
-      <div id="pessoas" class="lista"></div>
+    </div>
+
+    <!-- visão geral -->
+    <section class="conteudo" data-tela="geral">
+      <div class="bloco faixa" id="faixa"></div>
+      <div class="bloco"><dl class="numeros" id="numeros"></dl></div>
+      <div class="duas">
+        <div class="bloco">
+          <header><h2>Últimos acessos</h2><a href="#/acessos">Ver todos</a></header>
+          <div class="tabela"><table><thead><tr><th>Quando</th><th>Pessoa</th><th>Método</th><th>Resultado</th><th class="dir">Similaridade</th></tr></thead>
+            <tbody id="ultimos"></tbody></table></div>
+        </div>
+        <div class="bloco">
+          <header><h2>Porta e rádio</h2><a href="#/dispositivos">Detalhes</a></header>
+          <dl class="kv" id="resumo-porta"></dl>
+        </div>
+      </div>
     </section>
-    <section>
-      <h2>Dispositivos</h2>
-      <div id="nos" class="nos suave">nenhum dispositivo conectado ainda</div>
+
+    <!-- pessoas -->
+    <section class="conteudo" data-tela="pessoas" hidden>
+      <div class="ferramentas">
+        <div class="esq">
+          <label class="busca"><span class="sr">Buscar pessoa</span><svg class="i"><use href="#i-busca"/></svg>
+            <input type="search" id="busca-pessoas" placeholder="Buscar por nome, id ou tag" autocomplete="off"></label>
+        </div>
+      </div>
+      <div class="bloco">
+        <div class="tabela"><table><thead><tr><th>Pessoa</th><th>Tags RFID</th><th>Último acesso</th><th>Cadastro</th><th class="dir"><span class="sr">Ações</span></th></tr></thead>
+          <tbody id="pessoas"></tbody></table></div>
+      </div>
     </section>
-    <section>
-      <h2>Últimos acessos</h2>
-      <div class="tabela"><table>
-        <thead><tr><th>Quando</th><th>Método</th><th>Pessoa</th><th>Resultado</th><th>Similaridade</th><th>Nó</th></tr></thead>
-        <tbody id="eventos"></tbody>
-      </table></div>
+
+    <!-- acessos -->
+    <section class="conteudo" data-tela="acessos" hidden>
+      <div class="ferramentas">
+        <div class="esq">
+          <div class="seg" role="group" aria-label="Resultado" id="filtro-resultado">
+            <button type="button" data-v="" aria-pressed="true">Todos</button>
+            <button type="button" data-v="liberado" aria-pressed="false">Liberados</button>
+            <button type="button" data-v="negado" aria-pressed="false">Negados</button>
+          </div>
+          <div class="seg" role="group" aria-label="Método" id="filtro-metodo">
+            <button type="button" data-v="" aria-pressed="true">Rosto e tag</button>
+            <button type="button" data-v="face" aria-pressed="false"><svg class="i"><use href="#i-rosto"/></svg>Rosto</button>
+            <button type="button" data-v="rfid" aria-pressed="false"><svg class="i"><use href="#i-nfc"/></svg>Tag</button>
+          </div>
+        </div>
+        <label class="busca"><span class="sr">Buscar acesso</span><svg class="i"><use href="#i-busca"/></svg>
+          <input type="search" id="busca-acessos" placeholder="Buscar por pessoa ou nó" autocomplete="off"></label>
+      </div>
+      <div class="bloco">
+        <div class="tabela"><table><thead><tr><th>Quando</th><th>Pessoa</th><th>Método</th><th>Resultado</th><th class="dir">Similaridade</th><th class="dir">Latência</th><th>Nó</th></tr></thead>
+          <tbody id="acessos"></tbody></table></div>
+      </div>
     </section>
-  </div>
-</main>
+
+    <!-- dispositivos -->
+    <section class="conteudo" data-tela="dispositivos" hidden>
+      <div class="dispositivos" id="dispositivos"></div>
+    </section>
+  </main>
+</div>
+
+<!-- cadastro -->
+<dialog class="folha" id="folha" aria-labelledby="folha-titulo">
+  <header><h2 id="folha-titulo" tabindex="-1" autofocus>Cadastrar pessoa</h2>
+    <button class="btn leve icone" type="button" id="fechar" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
+  <form id="form" novalidate>
+    <div class="corpo">
+      <div class="campo">
+        <div class="foto-cab">
+          <span class="rotulo">Foto do rosto</span>
+          <div class="seg" role="group" aria-label="Origem da foto" id="origem-foto">
+            <button type="button" data-v="camera" aria-pressed="true"><svg class="i"><use href="#i-camera"/></svg>Câmera</button>
+            <button type="button" data-v="arquivo" aria-pressed="false"><svg class="i"><use href="#i-upload"/></svg>Arquivo</button>
+          </div>
+        </div>
+        <div class="palco" id="palco">
+          <video id="video" playsinline muted autoplay class="espelho"></video>
+          <img id="previa" alt="Foto capturada" hidden>
+          <svg class="moldura" id="moldura" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
+            <path fill-rule="evenodd" d="M0 0H400V300H0Z M200 40a78 104 0 1 0 0.01 0Z"/><ellipse cx="200" cy="144" rx="78" ry="104"/></svg>
+          <div class="controles"><button class="btn icone peq" type="button" id="trocar-camera" aria-label="Trocar de câmera" hidden><svg class="i"><use href="#i-trocar"/></svg></button></div>
+          <div class="dica" id="dica">Centralize o rosto na moldura, de frente e com boa luz</div>
+          <div class="estado" id="estado-camera" hidden></div>
+        </div>
+        <label class="solta" id="solta" hidden>
+          <svg class="i" style="width:22px;height:22px"><use href="#i-upload"/></svg>
+          <span><b>Escolha uma foto</b> ou arraste para cá</span>
+          <span class="ajuda">JPEG ou PNG, uma pessoa só, de frente</span>
+          <input type="file" id="arquivo" accept="image/*" class="sr">
+        </label>
+        <div class="foto-acoes">
+          <button class="btn" type="button" id="capturar"><svg class="i"><use href="#i-camera"/></svg>Capturar foto</button>
+          <button class="btn" type="button" id="refazer" hidden><svg class="i"><use href="#i-trocar"/></svg>Tirar outra</button>
+        </div>
+        <div class="erro" id="erro-foto" role="alert" hidden></div>
+      </div>
+
+      <div class="campo">
+        <label for="nome">Nome</label>
+        <input type="text" id="nome" maxlength="60" autocomplete="off" required>
+        <div class="erro" id="erro-nome" hidden>Informe o nome.</div>
+      </div>
+
+      <div class="campo">
+        <label for="tag">Tag RFID <span class="ajuda">(opcional)</span></label>
+        <input type="text" id="tag" class="mono" maxlength="20" autocomplete="off" placeholder="19C0FDA3" spellcheck="false">
+        <div class="ajuda">UID em hexadecimal. O leitor da porta mostra o UID ao aproximar a tag.</div>
+        <div class="erro" id="erro-tag" hidden>Use só dígitos de 0 a 9 e letras de A a F.</div>
+      </div>
+
+      <div class="termo">
+        <p>A foto e o vetor biométrico derivado dela ficam guardados no servidor, cifrados, só para controle de acesso. Os dispositivos recebem apenas o vetor, nunca a foto. Excluir o cadastro apaga foto, vetor e tags e retira a pessoa de todos os dispositivos.</p>
+        <label class="check"><input type="checkbox" id="consentimento">A pessoa cadastrada leu este termo e consente com o uso da sua imagem para controle de acesso.</label>
+      </div>
+
+      <div class="alerta aviso" id="duplicata" role="alert" hidden>
+        <div class="lin"><svg class="i"><use href="#i-alerta"/></svg><span id="duplicata-txt"></span></div>
+        <div class="botoes"><button class="btn peq" type="button" id="forcar">Cadastrar mesmo assim</button></div>
+      </div>
+      <div class="alerta erro" id="erro-geral" role="alert" hidden><div class="lin"><svg class="i"><use href="#i-alerta"/></svg><span id="erro-geral-txt"></span></div></div>
+    </div>
+    <footer>
+      <button class="btn" type="button" id="cancelar">Cancelar</button>
+      <button class="btn primario" type="submit" id="salvar">Cadastrar</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- confirmação de exclusão -->
+<dialog class="confirma" id="confirma" aria-labelledby="confirma-titulo">
+  <div class="corpo"><h2 id="confirma-titulo"></h2><p id="confirma-txt"></p></div>
+  <footer><button class="btn" type="button" value="nao" id="confirma-nao">Cancelar</button>
+    <button class="btn perigo" type="button" id="confirma-sim">Excluir</button></footer>
+</dialog>
+
+<div class="avisos" id="avisos" aria-live="polite"></div>
+
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const hora = ts => ts ? new Date(ts * 1000).toLocaleString("pt-BR") : "—";
+const icone = (id, cls = "") => `<svg class="i ${cls}"><use href="#i-${id}"/></svg>`;
+const decimal = (v, casas) => v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+const rtf = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
 
-function aviso(texto, tipo) { const m = $("#msg"); m.textContent = texto; m.className = tipo || ""; }
+function quando(ts) {
+  if (!ts) return "—";
+  const s = Date.now() / 1000 - ts;
+  if (s < 45) return "agora";
+  if (s < 3600) return rtf.format(-Math.round(s / 60), "minute");
+  if (s < 86400) return rtf.format(-Math.round(s / 3600), "hour");
+  return new Date(ts * 1000).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+}
+const dataHora = ts => ts ? new Date(ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+const duracao = s => { if (s == null) return "—"; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min`; };
+const iniciais = n => String(n || "?").trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase();
 
-$("#foto").addEventListener("change", e => {
-  const f = e.target.files[0], p = $("#previa");
-  if (f) { p.src = URL.createObjectURL(f); p.style.display = "block"; } else { p.style.display = "none"; }
-});
+const estado = { saude: null, pessoas: [], eventos: [], nos: [], vistos: new Set(), carregado: false,
+                 filtroRes: "", filtroMet: "", buscaP: "", buscaA: "", editandoTag: null, destaque: null };
 
-async function enviar(forcar) {
-  const fd = new FormData($("#form"));
-  fd.set("consentimento", $("#consentimento").checked ? "true" : "false");
-  if (forcar) fd.set("forcar", "true");
-  const r = await fetch("api/pessoas", { method: "POST", body: fd });
-  const d = await r.json().catch(() => ({}));
-  if (r.status === 409 && !forcar) {
-    const det = d.detail || {};
-    if (confirm(`Esta pessoa ${det.mensagem} (similaridade ${det.similaridade}). Cadastrar mesmo assim?`)) return enviar(true);
-    aviso("Cadastro cancelado.", "erro"); return;
-  }
-  if (!r.ok) { aviso(typeof d.detail === "string" ? d.detail : "Falha no cadastro.", "erro"); return; }
-  aviso(`${d.nome} cadastrado(a) e enviado(a) aos dispositivos.`, "ok");
-  $("#form").reset(); $("#previa").style.display = "none";
-  carregar();
+function aviso(texto, tipo) {
+  const el = document.createElement("div");
+  el.className = "aviso-t" + (tipo === "erro" ? " erro" : "");
+  el.innerHTML = icone(tipo === "erro" ? "alerta" : "ok") + `<span>${esc(texto)}</span>`;
+  $("#avisos").append(el);
+  setTimeout(() => el.remove(), 4500);
 }
 
-$("#form").addEventListener("submit", async e => {
-  e.preventDefault();
-  const b = $("#enviar"); b.disabled = true; aviso("Processando a foto…");
-  try { await enviar(false); } catch (err) { aviso("Erro de rede: " + err, "erro"); }
+async function api(url, opcoes) {
+  const r = await fetch(url, opcoes);
+  const dados = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(typeof dados.detail === "string" ? dados.detail : "falha na requisição"); e.status = r.status; e.dados = dados; throw e; }
+  return dados;
+}
+
+/* ---------- tema ---------- */
+function aplicarTema(t) {
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  const escuro = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  $("#tema").innerHTML = icone(escuro ? "sol" : "lua") + `<span class="rot-long">${escuro ? "Tema claro" : "Tema escuro"}</span>`;
+}
+let temaSalvo = null;
+try { temaSalvo = localStorage.getItem("tema"); } catch {}
+aplicarTema(temaSalvo);
+$("#tema").addEventListener("click", () => {
+  const escuro = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const novo = escuro ? "light" : "dark";
+  try { localStorage.setItem("tema", novo); } catch {}
+  aplicarTema(novo);
+});
+
+/* ---------- rotas ---------- */
+const TELAS = {
+  geral: ["Visão geral", "Estado do porteiro, da porta e dos acessos de hoje."],
+  pessoas: ["Pessoas", "Cadastros do servidor. Cada um vai para o porteiro automaticamente."],
+  acessos: ["Acessos", "Tentativas por rosto e por tag, atualizadas a cada 5 segundos."],
+  dispositivos: ["Dispositivos", "O porteiro (ESP32-S3) e o nó da porta, ligados por rádio LoRa."],
+};
+function rota() {
+  const nome = (location.hash.replace(/^#\/?/, "") || "geral");
+  if (nome === "novo") { location.replace("#/pessoas"); setTimeout(abrirCadastro); return; } // atalho direto para o cadastro
+  const tela = TELAS[nome] ? nome : "geral";
+  document.querySelectorAll("[data-tela]").forEach(s => s.hidden = s.dataset.tela !== tela);
+  document.querySelectorAll(".nav a").forEach(a => a.dataset.rota === tela ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("#titulo").textContent = TELAS[tela][0];
+  $("#subtitulo").textContent = TELAS[tela][1];
+  document.title = `${TELAS[tela][0]} · Porteiro IoT`;
+  desenhar();
+}
+addEventListener("hashchange", rota);
+$("#link-grafana").href = `${location.protocol}//${location.hostname}:8444/`;
+
+/* ---------- desenho ---------- */
+const no = id => estado.nos.find(n => n.id === id);
+const statusDe = n => { try { return n && n.status ? JSON.parse(n.status) : {}; } catch { return {}; } };
+
+function pessoaCel(e) {
+  if (e.pessoa_id != null) {
+    return `<span class="pessoa"><img class="avatar" src="api/pessoas/${e.pessoa_id}/foto" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar',textContent:'${esc(iniciais(e.nome))}'}))"><span class="nome">${esc(e.nome)}</span></span>`;
+  }
+  if (e.nome_local) {
+    return `<span class="pessoa"><span class="avatar">${esc(iniciais(e.nome_local))}</span><span class="nome">${esc(e.nome_local)}</span><span class="selo" title="Cadastro que existe só na base local do porteiro, sem registro no servidor">só no porteiro</span></span>`;
+  }
+  return `<span class="pessoa"><span class="avatar vazio">?</span><span class="nome" style="color:var(--text-2);font-weight:400">Desconhecido</span></span>`;
+}
+const metodoCel = m => m === "rfid" ? `<span class="metodo">${icone("nfc")}Tag</span>` : `<span class="metodo">${icone("rosto")}Rosto</span>`;
+const resultadoCel = r => r === "liberado" ? `<span class="selo ok">${icone("ok")}Liberado</span>` : `<span class="selo neg">${icone("x")}Negado</span>`;
+
+function linhaEvento(e, completa) {
+  const novo = estado.carregado && !estado.vistos.has(e.id) ? ' class="novo"' : "";
+  return `<tr${novo}><td title="${esc(dataHora(e.ts))}">${completa ? esc(dataHora(e.ts)) : esc(quando(e.ts))}</td>
+    <td>${pessoaCel(e)}</td><td>${metodoCel(e.metodo)}</td><td>${resultadoCel(e.resultado)}</td>
+    <td class="dir mono">${e.similaridade != null ? decimal(e.similaridade, 3) : "—"}</td>
+    ${completa ? `<td class="dir num suave">${e.latencia_ms == null ? "—" : e.latencia_ms < 1 ? "&lt; 1 ms" : Math.round(e.latencia_ms) + " ms"}</td><td class="suave mono">${esc(e.no_id || "—")}</td>` : ""}</tr>`;
+}
+const esqueleto = (cols, n = 4) => Array.from({ length: n }, () => `<tr class="esqueleto">${"<td><span></span></td>".repeat(cols)}</tr>`).join("");
+
+function desenharGeral() {
+  const s = estado.saude, s3 = no("porteiro-s3"), porta = no("porta"), ps = statusDe(porta), s3s = statusDe(s3);
+  const portaOn = porta && porta.online && ps.online !== false;
+  $("#faixa").innerHTML = `
+    <div><span class="rot"><span class="ponto ${s3 ? (s3.online ? "on" : "off") : ""}"></span>Porteiro (ESP32-S3)</span>
+      <span class="val">${s3 ? (s3.online ? "Online" : "Offline") : "Sem contato"}</span>
+      <span class="det">${s3 ? `${s3s.cadastros != null ? s3s.cadastros + " cadastros na galeria · " : ""}contato ${quando(s3.ultimo_contato)}` : "Ainda não se conectou ao broker"}</span></div>
+    <div><span class="rot"><span class="ponto ${porta ? (portaOn ? (ps.aberta ? "aviso" : "on") : "off") : ""}"></span>Porta (LoRa)</span>
+      <span class="val">${porta ? (portaOn ? (ps.aberta ? "Aberta" : "Fechada") : "Offline") : "Sem contato"}</span>
+      <span class="det">${porta && portaOn ? `RSSI ${ps.rssi ?? "—"} dBm · SNR ${decimal(ps.snr, 1)} dB` : "O porteiro não recebe o estado do nó"}</span></div>
+    <div><span class="rot"><span class="ponto ${s ? (s.mqtt ? "on" : "off") : ""}"></span>Servidor e broker</span>
+      <span class="val">${s ? (s.mqtt ? "Conectado" : "Broker fora") : "…"}</span>
+      <span class="det">${s ? `${s.pessoas} ${s.pessoas === 1 ? "pessoa cadastrada" : "pessoas cadastradas"}` : ""}</span></div>`;
+
+  const inicio = new Date(); inicio.setHours(0, 0, 0, 0);
+  const hoje = estado.eventos.filter(e => e.ts * 1000 >= inicio.getTime());
+  const conta = f => hoje.filter(f).length;
+  $("#numeros").innerHTML = `
+    <div><dt>Acessos hoje</dt><dd>${hoje.length}</dd></div>
+    <div><dt>Liberados</dt><dd class="ok">${conta(e => e.resultado === "liberado")}</dd></div>
+    <div><dt>Negados</dt><dd class="neg">${conta(e => e.resultado === "negado")}</dd></div>
+    <div><dt>Por rosto</dt><dd>${conta(e => e.metodo === "face")}</dd></div>
+    <div><dt>Por tag</dt><dd>${conta(e => e.metodo === "rfid")}</dd></div>`;
+
+  const ult = estado.eventos.slice(0, 8);
+  $("#ultimos").innerHTML = !estado.carregado ? esqueleto(5) : ult.length ? ult.map(e => linhaEvento(e, false)).join("")
+    : `<tr><td colspan="5"><div class="vazio-msg"><b>Nenhum acesso registrado ainda</b>Os acessos por rosto e por tag aparecem aqui assim que acontecem.</div></td></tr>`;
+
+  $("#resumo-porta").innerHTML = porta ? `
+    <dt>Estado</dt><dd>${portaOn ? (ps.aberta ? "Aberta" : "Fechada") : "Offline"}</dd>
+    <dt>Último comando</dt><dd>${esc(ps.ultimo_comando || "—")}</dd>
+    <dt>Resultado</dt><dd>${esc(ps.ultimo_resultado || "—")}${ps.latencia_ms ? ` · ${Math.round(ps.latencia_ms)} ms` : ""}</dd>
+    <dt>Comandos confirmados</dt><dd class="num">${ps.confirmados ?? 0} de ${ps.comandos ?? 0}</dd>
+    <dt>Sinal no porteiro</dt><dd class="num">${ps.rssi ?? "—"} dBm</dd>
+    <dt>Sinal na porta</dt><dd class="num">${ps.rssi_no ?? "—"} dBm</dd>
+    <dt>Tags lidas</dt><dd class="num">${ps.rfid_lidas ?? 0} (${ps.rfid_negadas ?? 0} negadas)</dd>`
+    : `<dt>Estado</dt><dd>Sem contato</dd>`;
+}
+
+function desenharPessoas() {
+  const q = estado.buscaP.trim().toLowerCase();
+  const lista = estado.pessoas.filter(p => !q || p.nome.toLowerCase().includes(q) || String(p.id) === q || (p.tags || "").toLowerCase().includes(q));
+  if (!estado.carregado) { $("#pessoas").innerHTML = esqueleto(5); return; }
+  if (!lista.length) {
+    $("#pessoas").innerHTML = `<tr><td colspan="5"><div class="vazio-msg">${q
+      ? `<b>Nenhuma pessoa encontrada</b>Nada corresponde a “${esc(estado.buscaP)}”.`
+      : `<b>Nenhuma pessoa cadastrada</b>Cadastre a primeira pessoa pela câmera ou com uma foto. Ela vai para o porteiro em seguida.<button class="btn primario" type="button" onclick="abrirCadastro()">${icone("mais")}Cadastrar pessoa</button>`}</div></td></tr>`;
+    return;
+  }
+  $("#pessoas").innerHTML = lista.map(p => {
+    const tags = (p.tags || "").split(",").filter(Boolean);
+    const editando = estado.editandoTag === p.id;
+    return `<tr id="p-${p.id}"${estado.destaque === p.id ? ' class="novo"' : ""}>
+      <td><span class="pessoa"><img class="avatar g" src="api/pessoas/${p.id}/foto" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar g',textContent:'${esc(iniciais(p.nome))}'}))">
+        <span><span class="nome">${esc(p.nome)}</span><br><span class="mono" style="color:var(--text-3);font-size:12px">#${p.id}${p.origem === "s3" ? " · cadastrado no porteiro" : ""}</span></span></span></td>
+      <td><div class="tags">${tags.map(t => `<span class="tag">${esc(t)}<button type="button" aria-label="Remover a tag ${esc(t)}" onclick="removerTag('${esc(t)}')">${icone("x")}</button></span>`).join("")}
+        ${editando ? `<form class="tag-form" onsubmit="salvarTag(event, ${p.id})"><input type="text" id="nova-tag" aria-label="UID da nova tag" placeholder="UID" maxlength="20" required pattern="[0-9A-Fa-f]+"><button class="btn peq primario" type="submit">Salvar</button><button class="btn peq leve" type="button" onclick="editarTag(null)">Cancelar</button></form>`
+          : `<button class="btn peq leve" type="button" onclick="editarTag(${p.id})">${icone("mais")}Tag</button>`}</div></td>
+      <td class="suave" title="${esc(dataHora(p.ultimo_acesso))}">${esc(quando(p.ultimo_acesso))}</td>
+      <td class="suave">${p.criado_em ? new Date(p.criado_em * 1000).toLocaleDateString("pt-BR") : "—"}</td>
+      <td><div class="linha-acoes"><button class="btn peq leve" type="button" onclick="pedirExclusao(${p.id})" aria-label="Excluir ${esc(p.nome)}">${icone("lixo")}Excluir</button></div></td></tr>`;
+  }).join("");
+  if (estado.editandoTag != null) $("#nova-tag")?.focus();
+}
+
+function desenharAcessos() {
+  const q = estado.buscaA.trim().toLowerCase();
+  const lista = estado.eventos.filter(e => (!estado.filtroRes || e.resultado === estado.filtroRes) && (!estado.filtroMet || e.metodo === estado.filtroMet)
+    && (!q || (e.nome || "").toLowerCase().includes(q) || (e.nome_local || "").toLowerCase().includes(q) || (e.no_id || "").toLowerCase().includes(q)));
+  $("#acessos").innerHTML = !estado.carregado ? esqueleto(7, 6) : lista.length ? lista.map(e => linhaEvento(e, true)).join("")
+    : `<tr><td colspan="7"><div class="vazio-msg"><b>Nenhum acesso com esses filtros</b>Mude o filtro ou a busca para ver outros acessos.</div></td></tr>`;
+}
+
+function kv(pares) { return `<dl class="kv">${pares.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`; }
+function desenharDispositivos() {
+  const s3 = no("porteiro-s3"), porta = no("porta"), a = statusDe(s3), b = statusDe(porta);
+  const cab = (n, ic, titulo, sub, st) => `<header><div class="disp-cab"><span class="ic">${icone(ic)}</span><div><h2>${titulo}</h2><small>${sub}</small></div></div>${st}</header>`;
+  const pill = (on, txtOn = "Online") => on ? `<span class="selo ok"><span class="ponto on"></span>${txtOn}</span>` : `<span class="selo neg"><span class="ponto off"></span>Offline</span>`;
+  const portaOn = porta && porta.online && b.online !== false;
+  $("#dispositivos").innerHTML = `
+    <div class="bloco">${cab(s3, "rosto", "Porteiro", "ESP32-S3 N16R8 · reconhecimento facial e gateway LoRa", s3 ? pill(s3.online) : `<span class="selo">Sem contato</span>`)}
+      ${s3 ? kv([["Último contato", esc(dataHora(s3.ultimo_contato))], ["Versão do firmware", `<span class="mono">${esc(s3.versao_firmware || a.versao || "—")}</span>`],
+        ["Endereço IP", `<span class="mono">${esc(a.ip || "—")}</span>`], ["Cadastros na galeria", `<span class="num">${a.cadastros ?? "—"}</span>`],
+        ["Sincronizados com o servidor", `<span class="num">${a.sincronizados ?? "—"}</span>`], ["Tempo ligado", esc(duracao(a.uptime_s))],
+        ["Último reinício", esc(a.reset || "—")], ["Memória livre", `<span class="num">${a.psram_livre_kb ?? "—"} KB PSRAM · ${a.interna_livre_kb ?? "—"} KB interna</span>`]])
+        + `<details class="bruto"><summary>Status bruto (MQTT)</summary><pre>${esc(JSON.stringify(a, null, 2))}</pre></details>`
+        : `<div class="vazio-msg"><b>O porteiro ainda não se conectou</b>Ele aparece aqui quando publicar o status no broker.</div>`}
+    </div>
+    <div class="bloco">${cab(porta, "porta", "Nó da porta", "ESP32 DevKit · servo, relé, LED, buzzer e leitor RFID", porta ? pill(portaOn, b.aberta ? "Aberta" : "Online") : `<span class="selo">Sem contato</span>`)}
+      ${porta ? kv([["Último contato", esc(dataHora(porta.ultimo_contato))], ["Estado", portaOn ? (b.aberta ? "Aberta" : "Fechada") : "Offline"],
+          ["Aberturas desde o boot", `<span class="num">${b.aberturas ?? "—"}</span>`], ["Tempo ligado", esc(duracao(b.uptime_s))]])
+        + `<div class="grupo-kv"><h3>Rádio LoRa · 915 MHz</h3>${kv([["Sinal no porteiro", `<span class="num">${b.rssi ?? "—"} dBm · SNR ${decimal(b.snr, 1)} dB</span>`],
+          ["Sinal na porta", `<span class="num">${b.rssi_no ?? "—"} dBm</span>`], ["Comandos confirmados", `<span class="num">${b.confirmados ?? 0} de ${b.comandos ?? 0}</span>`],
+          ["Sem resposta", `<span class="num">${b.sem_resposta ?? 0}</span>`], ["Último comando", `${esc(b.ultimo_comando || "—")} · ${esc(b.ultimo_resultado || "—")}`],
+          ["Latência do último ABRIR", `<span class="num">${b.latencia_ms ? Math.round(b.latencia_ms) + " ms" : "—"}</span>`]])}</div>`
+        + `<div class="grupo-kv"><h3>Leitor RFID</h3>${kv([["Tags lidas", `<span class="num">${b.rfid_lidas ?? 0}</span>`], ["Negadas", `<span class="num">${b.rfid_negadas ?? 0}</span>`],
+          ["Decididas sem o servidor", `<span class="num">${b.rfid_locais ?? 0}</span>`], ["Última decisão", esc(b.rfid_ultima_decisao || "—")]])}</div>`
+        + `<details class="bruto"><summary>Status bruto (MQTT)</summary><pre>${esc(JSON.stringify(b, null, 2))}</pre></details>`
+        : `<div class="vazio-msg"><b>O nó da porta ainda não respondeu</b>O porteiro publica o estado dele assim que receber o primeiro STATUS pelo rádio.</div>`}
+    </div>`;
+}
+
+function desenhar() {
+  const s = estado.saude;
+  $("#broker-ponto").className = "ponto " + (s ? (s.mqtt ? "on" : "off") : "");
+  $("#broker-txt").textContent = s ? (s.mqtt ? "Broker MQTT conectado" : "Broker MQTT desconectado") : "Verificando o broker…";
+  $("#nav-pessoas").textContent = estado.carregado ? estado.pessoas.length : "";
+  const tela = document.querySelector("[data-tela]:not([hidden])")?.dataset.tela;
+  if (tela === "geral") desenharGeral();
+  else if (tela === "pessoas") desenharPessoas();
+  else if (tela === "acessos") desenharAcessos();
+  else if (tela === "dispositivos") desenharDispositivos();
+  if (estado.carregado) estado.eventos.forEach(e => estado.vistos.add(e.id));
+}
+
+async function carregar(tudo = true) {
+  if (document.hidden) return;
+  try {
+    const [s, e, n, p] = await Promise.all([api("api/saude"), api("api/eventos?limite=300"), api("api/nos"), tudo ? api("api/pessoas") : null]);
+    Object.assign(estado, { saude: s, eventos: e, nos: n });
+    if (p) estado.pessoas = p;
+    const primeira = !estado.carregado;
+    estado.carregado = true;
+    if (primeira) estado.eventos.forEach(ev => estado.vistos.add(ev.id));
+    // com o campo de tag aberto, a tabela de pessoas não é redesenhada (perderia o que está sendo digitado)
+    const telaAtual = document.querySelector("[data-tela]:not([hidden])")?.dataset.tela;
+    if (!(estado.editandoTag != null && telaAtual === "pessoas")) desenhar();
+  } catch (err) {
+    estado.saude = null;
+    desenhar();
+  }
+}
+
+/* filtros */
+function grupo(sel, chave) {
+  $(sel).addEventListener("click", ev => {
+    const b = ev.target.closest("button"); if (!b) return;
+    $(sel).querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    estado[chave] = b.dataset.v; desenhar();
+  });
+}
+grupo("#filtro-resultado", "filtroRes");
+grupo("#filtro-metodo", "filtroMet");
+$("#busca-pessoas").addEventListener("input", e => { estado.buscaP = e.target.value; desenhar(); });
+$("#busca-acessos").addEventListener("input", e => { estado.buscaA = e.target.value; desenhar(); });
+
+/* ---------- tags e exclusão ---------- */
+function editarTag(id) { estado.editandoTag = id; desenhar(); }
+async function salvarTag(ev, id) {
+  ev.preventDefault();
+  const uid = $("#nova-tag").value.trim().toUpperCase();
+  if (!/^[0-9A-F]+$/.test(uid)) { $("#nova-tag").setAttribute("aria-invalid", "true"); return; }
+  try {
+    await api(`api/pessoas/${id}/tags`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid }) });
+    aviso(`Tag ${uid} associada. A lista do porteiro já foi atualizada.`);
+    estado.editandoTag = null; await carregar();
+  } catch (e) { aviso(e.message, "erro"); }
+}
+async function removerTag(uid) {
+  try { await api(`api/tags/${encodeURIComponent(uid)}`, { method: "DELETE" }); aviso(`Tag ${uid} removida.`); await carregar(); }
+  catch (e) { aviso(e.message, "erro"); }
+}
+let excluirId = null;
+function pedirExclusao(id) {
+  const p = estado.pessoas.find(x => x.id === id); if (!p) return;
+  excluirId = id;
+  $("#confirma-titulo").textContent = `Excluir ${p.nome}?`;
+  $("#confirma-txt").textContent = "A foto, o vetor biométrico e as tags serão apagados, e a pessoa sai do porteiro. O histórico de acessos fica, sem o nome. Não dá para desfazer.";
+  $("#confirma").showModal(); $("#confirma-nao").focus();
+}
+$("#confirma-nao").addEventListener("click", () => $("#confirma").close());
+$("#confirma-sim").addEventListener("click", async () => {
+  const b = $("#confirma-sim"); b.disabled = true;
+  try { await api(`api/pessoas/${excluirId}`, { method: "DELETE" }); aviso("Cadastro excluído e retirado do porteiro."); $("#confirma").close(); await carregar(); }
+  catch (e) { aviso(e.message, "erro"); }
   b.disabled = false;
 });
 
-async function excluir(id, nome) {
-  if (!confirm(`Excluir ${nome}? Foto, vetor e tags serão apagados e a pessoa sai de todos os dispositivos.`)) return;
-  const r = await fetch(`api/pessoas/${id}`, { method: "DELETE" });
-  if (r.ok) carregar(); else alert("Falha ao excluir.");
+/* ---------- abrir porta ---------- */
+$("#abrir-porta").addEventListener("click", async () => {
+  const b = $("#abrir-porta"); b.disabled = true; b.innerHTML = `<span class="giro"></span>Abrindo…`;
+  try { await api("api/porta/abrir", { method: "POST" }); aviso("Comando enviado. O porteiro repassa pelo rádio à porta."); setTimeout(() => carregar(false), 1500); }
+  catch (e) { aviso(e.status === 503 ? "O broker está desconectado: o comando não chega ao porteiro." : e.message, "erro"); }
+  b.disabled = false; b.innerHTML = icone("porta") + "Abrir porta";
+});
+
+/* ---------- cadastro ---------- */
+const cad = { stream: null, cameras: [], camIdx: 0, foto: null, origem: "camera", forcar: false };
+const folha = $("#folha");
+
+function abrirCadastro() {
+  $("#form").reset(); cad.foto = null; cad.forcar = false;
+  ["#erro-foto", "#erro-nome", "#erro-tag", "#duplicata", "#erro-geral"].forEach(s => $(s).hidden = true);
+  $("#nome").removeAttribute("aria-invalid"); $("#tag").removeAttribute("aria-invalid");
+  folha.showModal();
+  definirOrigem(navigator.mediaDevices?.getUserMedia ? "camera" : "arquivo");
+  atualizarSalvar();
+}
+function fecharCadastro() { pararCamera(); if (folha.open) folha.close(); }
+$("#novo").addEventListener("click", abrirCadastro);
+$("#fechar").addEventListener("click", fecharCadastro);
+$("#cancelar").addEventListener("click", fecharCadastro);
+folha.addEventListener("close", pararCamera);
+folha.addEventListener("cancel", pararCamera);
+
+function definirOrigem(o) {
+  cad.origem = o;
+  $("#origem-foto").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === o));
+  const temFoto = !!cad.foto;
+  $("#palco").hidden = o === "arquivo" && !temFoto;
+  $("#solta").hidden = o !== "arquivo" || temFoto;
+  $("#capturar").hidden = o !== "camera" || temFoto;
+  $("#refazer").hidden = !temFoto;
+  $("#refazer").innerHTML = icone("trocar") + (o === "camera" ? "Tirar outra" : "Escolher outra");
+  if (o === "camera" && !temFoto) ligarCamera(); else pararCamera();
+}
+$("#origem-foto").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b) { cad.foto = null; mostrarPrevia(null); definirOrigem(b.dataset.v); atualizarSalvar(); } });
+
+function estadoCamera(html) { const el = $("#estado-camera"); el.hidden = !html; el.innerHTML = html || ""; $("#dica").hidden = !!html; $("#moldura").style.display = html ? "none" : ""; }
+
+async function ligarCamera() {
+  pararCamera();
+  if (!navigator.mediaDevices?.getUserMedia) { estadoCamera("Este navegador não dá acesso à câmera. Use a opção Arquivo."); return; }
+  estadoCamera(`<span class="giro" style="width:20px;height:20px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:giro .7s linear infinite"></span>Abrindo a câmera…`);
+  try {
+    const cam = cad.cameras[cad.camIdx];
+    cad.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: cam ? { deviceId: { exact: cam.deviceId }, width: { ideal: 1280 } } : { facingMode: "user", width: { ideal: 1280 } } });
+    if (!folha.open || cad.origem !== "camera" || cad.foto) { pararCamera(); return; }
+    const v = $("#video"); v.srcObject = cad.stream; v.hidden = false; await v.play().catch(() => {});
+    const trilha = cad.stream.getVideoTracks()[0];
+    v.classList.toggle("espelho", (trilha.getSettings().facingMode || "user") !== "environment");
+    estadoCamera(null);
+    cad.cameras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    $("#trocar-camera").hidden = cad.cameras.length < 2;
+  } catch (e) {
+    const negado = e.name === "NotAllowedError" || e.name === "SecurityError";
+    estadoCamera(`${negado ? "O acesso à câmera foi bloqueado. Libere a câmera para este site nas configurações do navegador," : "Não foi possível abrir a câmera. Confira se ela não está em uso por outro aplicativo,"} ou envie uma foto pela opção Arquivo.
+      <button class="btn peq" type="button" onclick="definirOrigem('arquivo')">${icone("upload")}Usar um arquivo</button>`);
+  }
+}
+function pararCamera() { cad.stream?.getTracks().forEach(t => t.stop()); cad.stream = null; }
+$("#trocar-camera").addEventListener("click", () => { cad.camIdx = (cad.camIdx + 1) % Math.max(cad.cameras.length, 1); ligarCamera(); });
+
+function mostrarPrevia(blob) {
+  const img = $("#previa"), v = $("#video");
+  if (img.src) URL.revokeObjectURL(img.src);
+  if (blob) { img.src = URL.createObjectURL(blob); img.hidden = false; v.hidden = true; $("#moldura").style.display = "none"; $("#dica").hidden = true; $("#palco").hidden = false; }
+  else { img.removeAttribute("src"); img.hidden = true; v.hidden = false; $("#moldura").style.display = ""; $("#dica").hidden = false; }
 }
 
-async function tag(id) {
-  const uid = prompt("UID da tag RFID (hexadecimal):");
-  if (!uid) return;
-  const r = await fetch(`api/pessoas/${id}/tags`, { method: "POST", headers: {"Content-Type": "application/json"},
-                                                   body: JSON.stringify({ uid }) });
-  if (r.ok) carregar(); else alert("Falha ao associar a tag.");
-}
+$("#capturar").addEventListener("click", () => {
+  const v = $("#video"); if (!cad.stream || !v.videoWidth) return;
+  const max = 1024, k = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement("canvas"); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  const ctx = c.getContext("2d");
+  if (v.classList.contains("espelho")) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(v, 0, 0, c.width, c.height);
+  c.toBlob(b => { cad.foto = b; pararCamera(); mostrarPrevia(b); definirOrigem("camera"); $("#erro-foto").hidden = true; $("#duplicata").hidden = true; atualizarSalvar(); $("#nome").focus(); }, "image/jpeg", 0.92);
+});
+$("#refazer").addEventListener("click", () => { cad.foto = null; cad.forcar = false; mostrarPrevia(null); $("#duplicata").hidden = true; definirOrigem(cad.origem); if (cad.origem === "arquivo") $("#arquivo").click(); atualizarSalvar(); });
 
-async function carregar() {
-  const [s, p, e, n] = await Promise.all(["api/saude", "api/pessoas", "api/eventos?limite=30", "api/nos"]
-    .map(u => fetch(u).then(r => r.json())));
-  $("#mqtt").classList.toggle("on", s.mqtt);
-  $("#saude").textContent = s.mqtt ? "broker MQTT conectado" : "broker MQTT desconectado";
-  $("#total").textContent = `(${p.length})`;
-  $("#pessoas").innerHTML = p.length ? p.map(x => `
-    <div class="pessoa">
-      <img src="api/pessoas/${x.id}/foto" alt="Foto de ${esc(x.nome)}" loading="lazy">
-      <div class="info">
-        <div class="nome">${esc(x.nome)}</div>
-        <div class="suave">id ${x.id}${x.origem === "s3" ? " · cadastrado no porteiro" : ""}${x.tags ? " · tag " + esc(x.tags) : ""}</div>
-        <div class="suave">último acesso: ${hora(x.ultimo_acesso)}</div>
-        <div class="acoes">
-          <button class="leve" onclick="tag(${x.id})">+ tag</button>
-          <button class="leve perigo" onclick="excluir(${x.id}, '${esc(x.nome).replace(/'/g, "\\'")}')">excluir</button>
-        </div>
-      </div>
-    </div>`).join("") : '<span class="suave">Nenhum cadastro ainda.</span>';
-  $("#eventos").innerHTML = e.length ? e.map(x => `<tr><td>${hora(x.ts)}</td><td>${esc(x.metodo)}</td>
-    <td>${esc(x.nome || "desconhecido")}</td><td class="${x.resultado === "liberado" ? "ok" : "erro"}">${esc(x.resultado)}</td>
-    <td>${x.similaridade != null ? x.similaridade.toFixed(3) : "—"}</td><td>${esc(x.no_id || "—")}</td></tr>`).join("")
-    : '<tr><td colspan="6" class="suave">Nenhum acesso registrado.</td></tr>';
-  if (n.length) $("#nos").innerHTML = n.map(x => `<span class="selo"><span class="ponto ${x.online ? "on" : ""}"></span>
-    ${esc(x.id)} <span class="suave">(${hora(x.ultimo_contato)})</span></span>`).join("");
+function receberArquivo(f) {
+  if (!f) return;
+  if (!f.type.startsWith("image/")) { mostrarErroFoto("Esse arquivo não é uma imagem."); return; }
+  cad.foto = f; mostrarPrevia(f); definirOrigem("arquivo"); $("#erro-foto").hidden = true; $("#duplicata").hidden = true; atualizarSalvar();
 }
+$("#arquivo").addEventListener("change", e => receberArquivo(e.target.files[0]));
+const solta = $("#solta");
+["dragenter", "dragover"].forEach(t => solta.addEventListener(t, e => { e.preventDefault(); solta.classList.add("sobre"); }));
+["dragleave", "drop"].forEach(t => solta.addEventListener(t, e => { e.preventDefault(); solta.classList.remove("sobre"); }));
+solta.addEventListener("drop", e => receberArquivo(e.dataTransfer.files[0]));
+function mostrarErroFoto(t) { const el = $("#erro-foto"); el.textContent = t; el.hidden = false; }
+
+function atualizarSalvar() { $("#salvar").disabled = !(cad.foto && $("#nome").value.trim() && $("#consentimento").checked); }
+["#nome", "#consentimento"].forEach(s => $(s).addEventListener("input", () => { atualizarSalvar(); $("#duplicata").hidden = true; cad.forcar = false; }));
+$("#tag").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/\s/g, ""); const ok = /^[0-9A-F]*$/.test(e.target.value);
+  e.target.toggleAttribute("aria-invalid", !ok); $("#erro-tag").hidden = ok; });
+$("#forcar").addEventListener("click", () => { cad.forcar = true; $("#form").requestSubmit(); });
+
+$("#form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const nome = $("#nome").value.trim(), tag = $("#tag").value.trim();
+  $("#erro-nome").hidden = !!nome; $("#nome").toggleAttribute("aria-invalid", !nome);
+  if (!cad.foto) { mostrarErroFoto("Capture ou escolha uma foto do rosto."); return; }
+  if (!nome || (tag && !/^[0-9A-F]+$/.test(tag)) || !$("#consentimento").checked) return;
+  const b = $("#salvar"); b.disabled = true; b.innerHTML = `<span class="giro"></span>Processando a foto…`;
+  $("#erro-geral").hidden = true;
+  const fd = new FormData();
+  fd.set("nome", nome); fd.set("consentimento", "true"); fd.set("foto", cad.foto, "foto.jpg");
+  if (tag) fd.set("tag", tag);
+  if (cad.forcar) fd.set("forcar", "true");
+  try {
+    const d = await api("api/pessoas", { method: "POST", body: fd });
+    fecharCadastro();
+    aviso(`${d.nome} cadastrado. O vetor já foi enviado ao porteiro.`);
+    estado.destaque = d.id; location.hash = "#/pessoas"; await carregar();
+    setTimeout(() => { estado.destaque = null; }, 3000);
+  } catch (e) {
+    if (e.status === 409 && e.dados?.detail) {
+      const det = e.dados.detail;
+      $("#duplicata-txt").textContent = `Esta pessoa ${det.mensagem} (similaridade ${decimal(det.similaridade, 2)}). Confira se não é um cadastro repetido antes de seguir.`;
+      $("#duplicata").hidden = false;
+    } else if (e.status === 422) {
+      mostrarErroFoto(e.message.charAt(0).toUpperCase() + e.message.slice(1) + ".");
+    } else {
+      $("#erro-geral-txt").textContent = e.message === "Failed to fetch" ? "Sem conexão com a central. Tente de novo." : e.message;
+      $("#erro-geral").hidden = false;
+    }
+  }
+  b.innerHTML = "Cadastrar"; atualizarSalvar();
+});
+
+/* ---------- início ---------- */
+rota();
 carregar();
-setInterval(carregar, 5000);
+setInterval(() => carregar(false), 5000);
+setInterval(() => { if (estado.editandoTag == null) carregar(true); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) carregar(); });
 </script>
 </body>
 </html>

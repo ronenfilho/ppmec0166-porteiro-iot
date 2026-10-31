@@ -73,6 +73,10 @@ class Ponte:
     def remover_cadastro(self, pid):
         self.c.publish(f"porteiro/cadastros/{pid}", b"", qos=1, retain=True)
 
+    def abrir_porta(self):
+        """Abertura manual pelo painel: o S3 repassa o ABRIR por LoRa ao nó da porta."""
+        self.c.publish("porteiro/porta/comando", "ABRIR", qos=1)
+
     def publicar_autorizadas(self):
         self.c.publish("porteiro/rfid/autorizadas", json.dumps(self.banco.tags_autorizadas()), qos=1, retain=True)
 

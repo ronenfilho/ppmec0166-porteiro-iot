@@ -41,6 +41,9 @@ class PonteFalsa:
     def publicar_autorizadas(self):
         self.pub.append(("autorizadas",))
 
+    def abrir_porta(self):
+        self.pub.append(("abrir",))
+
 
 def cfg(tmp_path):
     return Config(dados=tmp_path, chave_fotos=Fernet.generate_key(), admin_usuario="admin", admin_senha="teste",
@@ -79,6 +82,12 @@ def test_cadastro_publica_e_cifra_a_foto(cli, tmp_path):
     assert len(arqs) == 1 and not arqs[0].read_bytes().startswith(b"\xff\xd8")  # cifrada em repouso
     img = cli.get(f"/api/pessoas/{pid}/foto", auth=AUTH)
     assert img.status_code == 200 and img.content.startswith(b"\xff\xd8")
+
+
+def test_abrir_porta(cli):
+    assert cli.post("/api/porta/abrir").status_code == 401
+    assert cli.post("/api/porta/abrir", auth=AUTH).status_code == 200
+    assert ("abrir",) in cli.ponte.pub
 
 
 def test_recusas(cli):
