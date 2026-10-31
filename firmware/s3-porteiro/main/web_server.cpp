@@ -178,6 +178,7 @@ esp_err_t post_consulta(httpd_req_t *req)
         cJSON_AddItemToArray(pessoas, caixa_json(p));
     }
     int reconhecidos = 0;
+    std::string liberado; // primeiro reconhecido: a porta abre direto pelo rádio, sem depender do servidor
     cJSON *rostos = cJSON_AddArrayToObject(j, "rostos");
     for (const auto &f : r.rostos) {
         cJSON *rj = caixa_json(f.caixa);
@@ -186,7 +187,9 @@ esp_err_t post_consulta(httpd_req_t *req)
         cJSON_AddBoolToObject(rj, "reconhecido", f.reconhecido);
         if (f.reconhecido) {
             cJSON_AddStringToObject(rj, "nome", f.nome.c_str());
-            reconhecidos++;
+            if (!reconhecidos++) {
+                liberado = f.nome;
+            }
         } else {
             cJSON_AddNullToObject(rj, "nome");
         }
@@ -205,6 +208,9 @@ esp_err_t post_consulta(httpd_req_t *req)
     cJSON_AddNumberToObject(j, "bytes_jpeg", len);
     add_memoria(j);
 
+    if (reconhecidos) {
+        lora_abrir(LoraMotivo::Face, liberado);
+    }
     sinc_publicar_consulta(r);
     ESP_LOGI(TAG, "consulta %dx%d %u B: %d pessoas, %d rostos (%d reconhecidos) em %.0f ms", r.largura, r.altura,
              (unsigned)len, (int)r.pessoas.size(), (int)r.rostos.size(), reconhecidos, r.tempos.total_ms);
@@ -296,6 +302,21 @@ esp_err_t get_cadastros(httpd_req_t *req)
     return enviar_json(req, arr);
 }
 
+// POST /api/porta/abrir   header X-Admin-Token: aciona a porta pelo rádio (teste do enlace, sem reconhecimento)
+esp_err_t post_porta_abrir(httpd_req_t *req)
+{
+    if (!autorizado(req)) {
+        return erro_json(req, "401 Unauthorized", "token de administrador invalido");
+    }
+    if (!lora_estado().ok) {
+        return erro_json(req, "503 Service Unavailable", "radio LoRa nao inicializado");
+    }
+    lora_abrir(LoraMotivo::Teste, "pagina");
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddStringToObject(j, "pedido", "enviado ao radio; resultado em /api/status (lora.ultimo_resultado)");
+    return enviar_json(req, j);
+}
+
 // DELETE /api/cadastros?id=N  ou  ?todos=1   header X-Admin-Token
 esp_err_t delete_cadastros(httpd_req_t *req)
 {
@@ -345,6 +366,22 @@ esp_err_t get_status(httpd_req_t *req)
     cJSON_AddStringToObject(lj, "pinos", l.pinos.c_str());
     cJSON_AddStringToObject(lj, "continuidade", l.continuidade.c_str());
     cJSON_AddStringToObject(lj, "sonda", l.sonda.c_str());
+    cJSON_AddNumberToObject(lj, "rejeitados", l.rejeitados);
+    cJSON_AddNumberToObject(lj, "repetidos", l.repetidos);
+    cJSON *pj = cJSON_AddObjectToObject(lj, "porta");
+    cJSON_AddBoolToObject(pj, "online", l.porta_online);
+    cJSON_AddBoolToObject(pj, "aberta", l.porta_aberta);
+    cJSON_AddNumberToObject(pj, "rssi_no", l.porta_rssi_no);
+    cJSON_AddNumberToObject(pj, "aberturas", l.porta_aberturas);
+    cJSON_AddNumberToObject(pj, "uptime_s", l.porta_uptime_s);
+    cJSON_AddNumberToObject(pj, "comandos", l.comandos);
+    cJSON_AddNumberToObject(pj, "confirmados", l.confirmados);
+    cJSON_AddNumberToObject(pj, "sem_resposta", l.sem_resposta);
+    cJSON_AddNumberToObject(pj, "ignorados", l.ignorados);
+    cJSON_AddStringToObject(pj, "ultimo_comando", l.ultimo_comando.c_str());
+    cJSON_AddStringToObject(pj, "ultimo_resultado", l.ultimo_resultado.c_str());
+    cJSON_AddNumberToObject(pj, "latencia_ms", l.ultima_latencia_ms);
+    cJSON_AddNumberToObject(pj, "tentativas", l.ultimas_tentativas);
     return enviar_json(req, j);
 }
 
@@ -360,6 +397,7 @@ static esp_err_t registrar_rotas(httpd_handle_t server)
         {.uri = "/api/cadastros", .method = HTTP_GET, .handler = get_cadastros, .user_ctx = nullptr},
         {.uri = "/api/cadastros", .method = HTTP_DELETE, .handler = delete_cadastros, .user_ctx = nullptr},
         {.uri = "/api/status", .method = HTTP_GET, .handler = get_status, .user_ctx = nullptr},
+        {.uri = "/api/porta/abrir", .method = HTTP_POST, .handler = post_porta_abrir, .user_ctx = nullptr},
     };
     for (const auto &r : rotas) {
         ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &r), TAG, "falha ao registrar %s", r.uri);

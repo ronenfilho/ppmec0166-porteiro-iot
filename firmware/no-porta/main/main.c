@@ -1,0 +1,179 @@
+/* Nó da porta do porteiro IoT (etapa 4 do backlog da entrega).
+
+   Recebe do porteiro (ESP32-S3) o comando ABRIR pelo rádio LoRa, aciona o atuador por PORTA_TEMPO_ABERTA_MS e confirma
+   com um ACK. Manda STATUS periódico, que o porteiro repassa ao servidor (porteiro/porta/status). Os quadros são
+   autenticados com AES-128-GCM e só um contador novo aciona a porta (componentes/porteiro_lora/enlace.h): um ABRIR
+   gravado e retransmitido depois é recusado, inclusive após reiniciar esta placa. */
+
+#include <stdio.h>
+#include <string.h>
+
+#include "driver/gpio.h"
+#include "enlace.h"
+#include "esp_log.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "nvs_flash.h"
+#include "secrets.h"
+#include "sx1276.h"
+
+static const char *TAG = "PORTA";
+
+static bool s_aberta;
+static int64_t s_fecha_us;
+static int64_t s_buzzer_ate_us;
+static uint16_t s_aberturas;
+static int8_t s_rssi_porteiro;
+
+static void saida(int pino, int nivel)
+{
+    if (pino >= 0) {
+        gpio_set_level(pino, nivel);
+    }
+}
+
+static void configurar_saidas(void)
+{
+    const int pinos[] = {CONFIG_PORTA_PIN_LED_PLACA, CONFIG_PORTA_PIN_RELE, CONFIG_PORTA_PIN_LED_VERDE,
+                         CONFIG_PORTA_PIN_LED_VERMELHO, CONFIG_PORTA_PIN_LED_AZUL, CONFIG_PORTA_PIN_BUZZER};
+    for (size_t i = 0; i < sizeof(pinos) / sizeof(pinos[0]); i++) {
+        if (pinos[i] >= 0) {
+            gpio_reset_pin(pinos[i]);
+            gpio_set_direction(pinos[i], GPIO_MODE_OUTPUT);
+            gpio_set_level(pinos[i], 0);
+        }
+    }
+    saida(CONFIG_PORTA_PIN_RELE, CONFIG_PORTA_RELE_ATIVO_ALTO ? 0 : 1);
+}
+
+static void porta(bool aberta)
+{
+    s_aberta = aberta;
+    saida(CONFIG_PORTA_PIN_LED_PLACA, aberta);
+    saida(CONFIG_PORTA_PIN_RELE, aberta == CONFIG_PORTA_RELE_ATIVO_ALTO);
+    saida(CONFIG_PORTA_PIN_LED_VERDE, aberta);
+    if (aberta) {
+        s_aberturas++;
+        s_fecha_us = esp_timer_get_time() + CONFIG_PORTA_TEMPO_ABERTA_MS * 1000LL;
+        s_buzzer_ate_us = esp_timer_get_time() + 150 * 1000LL;
+        saida(CONFIG_PORTA_PIN_BUZZER, 1);
+    }
+}
+
+static void enviar(uint8_t tipo, const void *dados, size_t len)
+{
+    uint8_t q[ENLACE_MAX_QUADRO];
+    size_t n = enlace_montar(tipo, dados, len, q, NULL);
+    float airtime = 0;
+    if (n && sx1276_enviar(q, n, 1000, &airtime) != ESP_OK) {
+        ESP_LOGW(TAG, "falha ao transmitir (tipo %u)", tipo);
+    }
+    sx1276_receber();
+}
+
+static void enviar_status(void)
+{
+    enlace_status_t st = {
+        .aberta = s_aberta,
+        .rssi_dbm = s_rssi_porteiro,
+        .aberturas = s_aberturas,
+        .uptime_s = (uint32_t)(esp_timer_get_time() / 1000000),
+    };
+    enviar(ENLACE_STATUS, &st, sizeof(st));
+}
+
+static void ack(uint32_t contador, bool acionou)
+{
+    uint8_t d[5];
+    memcpy(d, &contador, 4);
+    d[4] = acionou;
+    enviar(ENLACE_ACK, d, sizeof(d));
+}
+
+static void tratar(const uint8_t *buf, const sx1276_rx_info_t *info)
+{
+    enlace_msg_t m;
+    if (!enlace_ler(buf, info->len, &m)) {
+        ESP_LOGW(TAG, "quadro de %u B recusado (autenticacao, RSSI %d dBm)", (unsigned)info->len, info->rssi_dbm);
+        return;
+    }
+    s_rssi_porteiro = info->rssi_dbm;
+    if (m.tipo != ENLACE_ABRIR) {
+        ESP_LOGW(TAG, "tipo %u ignorado", m.tipo);
+        return;
+    }
+    uint32_t ultimo = enlace_ultimo(m.origem);
+    if (m.contador > ultimo) {
+        enlace_aceitar(&m, true); /* grava antes de acionar: mesmo se reiniciar agora, não aciona de novo */
+        porta(true);
+        ack(m.contador, true);
+        ESP_LOGI(TAG, "ABRIR #%lu (motivo %u): porta aberta por %d ms (RSSI %d dBm, SNR %.1f dB)",
+                 (unsigned long)m.contador, m.len ? m.dados[0] : 0, CONFIG_PORTA_TEMPO_ABERTA_MS, info->rssi_dbm,
+                 info->snr_db);
+    } else if (m.contador == ultimo) {
+        ack(m.contador, false); /* retransmissão do porteiro: o ACK anterior se perdeu */
+        ESP_LOGI(TAG, "ABRIR #%lu repetido: reconfirmado sem acionar", (unsigned long)m.contador);
+    } else {
+        ESP_LOGW(TAG, "ABRIR #%lu recusado: contador antigo (ultimo %lu), possivel repeticao",
+                 (unsigned long)m.contador, (unsigned long)ultimo);
+    }
+}
+
+void app_main(void)
+{
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        err = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(err);
+    configurar_saidas();
+
+    sx1276_reset(CONFIG_LORA_PIN_RST);
+    uint8_t versao = 0;
+    if (sx1276_spi_init(CONFIG_LORA_PIN_SCK, CONFIG_LORA_PIN_MISO, CONFIG_LORA_PIN_MOSI, CONFIG_LORA_PIN_CS,
+                        &versao) != ESP_OK) {
+        ESP_LOGE(TAG, "radio nao respondeu (versao=0x%02x, esperado 0x12)", versao);
+        return;
+    }
+    sx1276_config_t cfg = {.freq_khz = CONFIG_LORA_FREQ_KHZ, .sf = 7, .tx_power = 14};
+    ESP_ERROR_CHECK(sx1276_configurar(&cfg));
+
+    uint8_t chave[16];
+    if (!enlace_chave_hex(LORA_CHAVE, chave) || enlace_iniciar(chave, ENLACE_ORIGEM_PORTA) != ESP_OK) {
+        ESP_LOGE(TAG, "LORA_CHAVE invalida no secrets.h (32 digitos hexadecimais)");
+        return;
+    }
+    ESP_LOGI(TAG, "no da porta pronto: SX1276 0x%02x, porta aberta por %d ms a cada ABRIR", versao,
+             CONFIG_PORTA_TEMPO_ABERTA_MS);
+
+    sx1276_receber();
+    enviar_status();
+    int64_t proximo_status = esp_timer_get_time() + CONFIG_PORTA_INTERVALO_STATUS_MS * 1000LL;
+    while (true) {
+        uint8_t buf[256];
+        sx1276_rx_info_t info;
+        if (sx1276_ler_pacote(buf, sizeof(buf), &info)) {
+            tratar(buf, &info);
+        }
+        int64_t agora = esp_timer_get_time();
+        if (s_buzzer_ate_us && agora >= s_buzzer_ate_us) {
+            s_buzzer_ate_us = 0;
+            saida(CONFIG_PORTA_PIN_BUZZER, 0);
+        }
+        if (s_aberta && agora >= s_fecha_us) {
+            porta(false);
+            ESP_LOGI(TAG, "porta fechada");
+            enviar_status(); /* o porteiro e o servidor veem a porta fechar sem esperar o próximo STATUS */
+            proximo_status = agora + CONFIG_PORTA_INTERVALO_STATUS_MS * 1000LL;
+        }
+        if (agora >= proximo_status) {
+            enviar_status();
+            /* sorteio de até 2 s: evita coincidir sempre com transmissões do porteiro */
+            proximo_status = agora + (CONFIG_PORTA_INTERVALO_STATUS_MS + esp_random() % 2000) * 1000LL;
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}

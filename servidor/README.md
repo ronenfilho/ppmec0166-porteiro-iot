@@ -115,7 +115,7 @@ Roda em Docker no servidor (`porteiro-mosquitto`, `--network host`, `--restart u
 | Usuário | Lê | Publica |
 |---|---|---|
 | `servidor` | `porteiro/#` | `porteiro/#` |
-| `porteiro-s3` | `porteiro/cadastros/#` | `porteiro/porteiro-s3/status`, `porteiro/eventos` |
-| `atuador` | `porteiro/eventos` | `porteiro/atuador/status` |
+| `porteiro-s3` | `porteiro/cadastros/#`, `porteiro/porta/comando` | `porteiro/porteiro-s3/status`, `porteiro/eventos`, `porteiro/cadastros/novo`, `porteiro/porta/status` |
+| `atuador` | `porteiro/eventos` | `porteiro/atuador/status` (do plano antigo, nó WROOM por MQTT; sem uso desde a etapa 4) |
 
 As senhas ficam em `mosquitto/senhas.env` no servidor (permissão 600). A CA pública (`certs/ca.crt`) é a que vai para o firmware.

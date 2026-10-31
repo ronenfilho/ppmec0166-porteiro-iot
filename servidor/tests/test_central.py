@@ -135,6 +135,11 @@ def test_ponte_rfid_e_eventos(tmp_path):
                                                        "resultado": "liberado", "num_pessoas": 1}))
     ev = banco.listar_eventos()
     assert len(ev) == 3 and ev[0]["metodo"] == "face" and ev[0]["nome"] == "Ana"
+    # rosto liberado: o S3 já abriu pelo rádio, o servidor não repete o comando
+    assert [t for t, *_ in ponte.c.pub].count("porteiro/porta/comando") == 1
+
+    ponte._status(None, None, msg("porteiro/porta/status", {"online": True, "aberta": False, "rssi_no": -33}))
+    assert {n["id"]: n["tipo"] for n in banco.listar_nos()}["porta"] == "porta-lora"
 
     # retido órfão (cadastro que não existe no banco) é limpo; o existente fica
     ponte.c.pub.clear()
@@ -143,7 +148,7 @@ def test_ponte_rfid_e_eventos(tmp_path):
     assert ponte.c.pub == [("porteiro/cadastros/999", b"", True)]
 
     ponte._status(None, None, msg("porteiro/porteiro-s3/status", {"online": True, "versao": "abc"}))
-    assert banco.listar_nos()[0]["online"] == 1
+    assert {n["id"]: n["online"] for n in banco.listar_nos()}["porteiro-s3"] == 1
 
 
 def test_cadastro_vindo_do_s3(tmp_path):

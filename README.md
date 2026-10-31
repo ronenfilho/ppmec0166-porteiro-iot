@@ -13,7 +13,7 @@ Sistema IoT de dois nós em que toda a inferência de visão roda **no microcont
 2. O S3 executa localmente, com [ESP-DL](https://github.com/espressif/esp-dl):
    - **contagem de pessoas** (detector de pedestres);
    - **reconhecimento facial**: detecção de rosto, embedding com MobileFaceNet e comparação por cosseno com a base cadastrada, que guarda só embeddings e nunca fotos.
-3. O resultado volta para a página e é publicado via **MQTT** para um **ESP32 (WROOM)** atuador: LCD 16x2, LED RGB, buzzer e relé simulando uma fechadura.
+3. O resultado volta para a página. Se alguém foi reconhecido, o S3 manda o comando **ABRIR por LoRa** (915 MHz, AES-128-GCM com contador contra repetição) ao **nó da porta**, um ESP32 DevKit com o shield LoRa e o atuador (relé, LED RGB e buzzer). O evento vai por **MQTT** ao servidor central, que guarda o cadastro, o histórico e o dashboard.
 
 A decisão e a base biométrica ficam no nó fixo; o celular atua apenas como câmera remota.
 
@@ -21,14 +21,17 @@ A decisão e a base biométrica ficam no nó fixo; o celular atua apenas como c�
 
 | Pasta | Conteúdo |
 |---|---|
-| [firmware/s3-porteiro](firmware/s3-porteiro/) | Firmware do ESP32-S3 N16R8 (inferência, webserver, MQTT) |
-| `firmware/wroom-atuador` | Firmware do nó atuador (a criar) |
+| [firmware/s3-porteiro](firmware/s3-porteiro/) | Firmware do ESP32-S3 N16R8 (inferência, webserver, MQTT, gateway LoRa) |
+| [firmware/no-porta](firmware/no-porta/) | Firmware do nó da porta (ESP32 DevKit + shield LoRa, atuador) |
+| [firmware/componentes/porteiro_lora](firmware/componentes/porteiro_lora/) | Driver do SX1276 e enlace LoRa autenticado, compartilhados pelos dois firmwares |
+| [servidor/](servidor/) | Servidor central (cadastro, banco, broker MQTT, dashboard) |
 | [docs/](docs/) | Arquitetura, decisões e roteiro |
 
 ## Hardware
 
 - ESP32-S3-1 **N16R8** (16 MB flash, 8 MB PSRAM octal)
-- ESP32-WROOM-32 DevKitC + LCD 16x2 I2C + módulos do kit de sensores (relé, LED RGB, buzzer)
+- ESP32 DevKit V1 (WROOM-32) + shield LilyGO T-Higrow LoRa (SX1276, 915 MHz) + módulos do kit de sensores (relé, LED RGB, buzzer)
+- Segundo shield T-Higrow LoRa ligado ao S3 por fios (pinagem em [firmware/s3-porteiro/main/lora_porta.hpp](firmware/s3-porteiro/main/lora_porta.hpp))
 - Celular (câmera e interface)
 
 ## Ambiente

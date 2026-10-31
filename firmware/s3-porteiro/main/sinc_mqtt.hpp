@@ -9,6 +9,8 @@
 //   o nó estava fora, e é removido (reconciliação).
 // - Publica porteiro/porteiro-s3/status (retido, com LWT) e porteiro/eventos a cada acesso reconhecido ou desconhecido,
 //   no máximo um evento por pessoa a cada SINC_INTERVALO_EVENTO_S (a aba Porteiro consulta várias vezes por segundo).
+// - Ponte com o nó da porta (LoRa, etapa 4): assina porteiro/porta/comando ("ABRIR", decisão do servidor, p. ex. RFID)
+//   e repassa ao rádio; publica porteiro/porta/status (retido) com o estado que o nó informa pelo rádio.
 
 #include "porteiro.hpp"
 
@@ -21,3 +23,5 @@ int sinc_id_servidor(int id_local);                    // -1 se o cadastro é s�
 // Enfileirado com QoS 1: se o broker estiver fora, segue quando reconectar.
 void sinc_publicar_cadastro_local(int id_local, const std::string &nome, const float *emb, const uint8_t *jpeg,
                                   size_t len);
+// Estado do nó da porta (JSON pronto), retido em porteiro/porta/status. Ignorado sem conexão (a tarefa LoRa republica).
+void sinc_publicar_porta(const char *json);

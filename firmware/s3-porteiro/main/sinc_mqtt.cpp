@@ -12,6 +12,7 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "lora_porta.hpp"
 #include "mbedtls/base64.h"
 #include "mqtt_client.h"
 #include "secrets.h"
@@ -274,6 +275,12 @@ void tarefa(void *)
 
 void receber(const std::string &topico, const char *dados, int len, bool retido)
 {
+    if (topico == "porteiro/porta/comando") {
+        if (!retido && len == 5 && memcmp(dados, "ABRIR", 5) == 0) {
+            lora_abrir(LoraMotivo::Servidor);
+        }
+        return;
+    }
     const char *pre = "porteiro/cadastros/";
     if (topico.rfind(pre, 0) != 0) {
         return;
@@ -313,6 +320,7 @@ void ao_evento(void *, esp_event_base_t, int32_t id, void *dados)
         s_ultimo_retido = esp_timer_get_time();
         s_reconciliar = true;
         esp_mqtt_client_subscribe(s_cli, "porteiro/cadastros/+", 1);
+        esp_mqtt_client_subscribe(s_cli, "porteiro/porta/comando", 1);
         publicar_status(true);
         ESP_LOGI(TAG, "conectado ao broker");
         break;
@@ -466,5 +474,12 @@ void sinc_publicar_consulta(const ConsultaResultado &r)
         enviar("porteiro/eventos", txt, false);
         free(txt);
         cJSON_Delete(j);
+    }
+}
+
+void sinc_publicar_porta(const char *json)
+{
+    if (s_conectado) {
+        enviar("porteiro/porta/status", json, true);
     }
 }

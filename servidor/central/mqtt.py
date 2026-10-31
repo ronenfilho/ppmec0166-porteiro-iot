@@ -4,11 +4,13 @@ Publica:
   porteiro/cadastros/<id>     retido, {id, nome, versao_modelo, emb}; emb = 512 float32 LE em base64; vazio = exclusão
   porteiro/rfid/autorizadas   retido, lista de UIDs ativos (cache offline do gateway)
   porteiro/rfid/decisao       {uid, resultado, pessoa_id}
-  porteiro/porta/comando      "ABRIR" quando um acesso é liberado (o gateway repassa por LoRa ao C3)
+  porteiro/porta/comando      "ABRIR" quando o servidor libera um acesso (RFID); o S3 repassa por LoRa ao nó da porta.
+                              O acesso por rosto não passa por aqui: o S3 abre direto pelo rádio ao reconhecer
 Assina:
   porteiro/eventos            {ts, metodo:"face", pessoa_id, similaridade, resultado, num_pessoas, latencia_ms, no}
   porteiro/rfid/leitura       {ts, uid, no}
-  porteiro/+/status           {online, versao, ...} e LWT
+  porteiro/+/status           {online, versao, ...} e LWT; porteiro/porta/status é o nó da porta, publicado pelo S3
+                              com o que o nó informa pelo rádio (aberta, RSSI, aberturas, último comando)
   porteiro/cadastros/novo     cadastro feito na página de um nó: {nome, emb, foto, id_local, consentimento, no}.
                               O servidor grava (origem "s3"), atribui o id global e republica o retido com origem_no e
                               id_local, para o nó só mapear o id em vez de cadastrar de novo
@@ -25,7 +27,7 @@ import paho.mqtt.client as mqtt
 from .fotos import reencodar
 
 log = logging.getLogger("central.mqtt")
-TIPOS_NO = {"porteiro-s3": "s3", "gateway": "gateway", "atuador": "c3", "porta-c3": "c3"}
+TIPOS_NO = {"porteiro-s3": "s3", "porta": "porta-lora", "gateway": "gateway", "atuador": "c3", "porta-c3": "c3"}
 VERSAO_S3 = "mfn_s8_v1/esp-dl-3.3.13/s3"  # embedding calculado na própria placa
 
 
@@ -133,8 +135,6 @@ class Ponte:
             self.banco.registrar_evento("face", resultado, ts=d.get("ts"), no_id=d.get("no", "porteiro-s3"),
                                         pessoa_id=d.get("pessoa_id"), similaridade=d.get("similaridade"),
                                         num_pessoas=d.get("num_pessoas"), latencia_ms=d.get("latencia_ms"))
-            if resultado == "liberado":
-                self.c.publish("porteiro/porta/comando", "ABRIR", qos=1)
         except Exception:
             log.exception("evento inválido: %r", msg.payload[:200])
 

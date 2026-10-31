@@ -1,0 +1,52 @@
+menu "No da porta"
+
+    # Rádio: shield LilyGO T-Higrow LoRa (20191223) encaixado num ESP32 DevKit V1. Mesma pinagem do lora-hello-word.
+    config LORA_PIN_SCK
+        int "LoRa SCK"
+        default 14
+    config LORA_PIN_MISO
+        int "LoRa MISO"
+        default 13
+    config LORA_PIN_MOSI
+        int "LoRa MOSI"
+        default 12
+    config LORA_PIN_CS
+        int "LoRa CS (NSS)"
+        default 15
+    config LORA_PIN_RST
+        int "LoRa RST (-1 = sem reset)"
+        default 32
+    config LORA_FREQ_KHZ
+        int "Frequencia (kHz)"
+        default 915000
+
+    # Atuador (kit KY). -1 = não ligado. O LED da própria placa (GPIO 2) sempre indica a porta aberta.
+    config PORTA_PIN_LED_PLACA
+        int "LED da placa (porta aberta)"
+        default 2
+    config PORTA_PIN_RELE
+        int "Rele (fechadura simulada)"
+        default -1
+    config PORTA_RELE_ATIVO_ALTO
+        bool "Rele aciona em nivel alto"
+        default y
+    config PORTA_PIN_LED_VERDE
+        int "LED RGB: verde"
+        default -1
+    config PORTA_PIN_LED_VERMELHO
+        int "LED RGB: vermelho"
+        default -1
+    config PORTA_PIN_LED_AZUL
+        int "LED RGB: azul"
+        default -1
+    config PORTA_PIN_BUZZER
+        int "Buzzer ativo"
+        default -1
+    config PORTA_TEMPO_ABERTA_MS
+        int "Tempo com a porta aberta (ms)"
+        default 3000
+    config PORTA_INTERVALO_STATUS_MS
+        int "Intervalo do STATUS para o porteiro (ms)"
+        default 30000
+
+endmenu

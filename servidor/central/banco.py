@@ -164,7 +164,7 @@ class Banco:
     def atualizar_no(self, no_id, tipo, online, versao=None, status=None):
         self._exec("""INSERT INTO nos (id, tipo, ultimo_contato, online, versao_firmware, status)
                       VALUES (?, ?, ?, ?, ?, ?)
-                      ON CONFLICT(id) DO UPDATE SET ultimo_contato = excluded.ultimo_contato,
+                      ON CONFLICT(id) DO UPDATE SET tipo = excluded.tipo, ultimo_contato = excluded.ultimo_contato,
                         online = excluded.online, versao_firmware = coalesce(excluded.versao_firmware, versao_firmware),
                         status = excluded.status""", (no_id, tipo, time.time(), int(online), versao, status))
 

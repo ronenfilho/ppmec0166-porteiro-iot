@@ -1,0 +1,77 @@
+#ifndef ENLACE_H
+#define ENLACE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "esp_err.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Enlace LoRa entre o porteiro (S3) e o nó da porta.
+
+   Quadro: [0xA7][tipo][origem][contador u32 LE][dados cifrados][tag de 8 B]
+   - AES-128-GCM com chave pré-compartilhada (LORA_CHAVE no secrets.h das duas placas). O cabeçalho (7 B) entra como
+     dado autenticado; o nonce é origem + contador, único porque cada origem só envia contadores crescentes.
+   - Contador de envio guardado na NVS em blocos (uma gravação a cada ENLACE_BLOCO_CONTADOR quadros): depois de um
+     reinício ele salta para o próximo bloco e nunca repete.
+   - Repetição: quem recebe só aceita contador maior que o último daquela origem. O último ABRIR aceito fica na NVS,
+     então um comando gravado e retransmitido depois não abre a porta nem após um reinício do nó. */
+
+#define ENLACE_ORIGEM_PORTEIRO 1
+#define ENLACE_ORIGEM_PORTA 2
+
+typedef enum {
+    ENLACE_ABRIR = 1,  /* porteiro -> porta. dados: [motivo] (enlace_motivo_t) */
+    ENLACE_ACK = 2,    /* porta -> porteiro. dados: [contador do ABRIR u32 LE][1 = acionou, 0 = repetido] */
+    ENLACE_STATUS = 3, /* porta -> porteiro, periódico. dados: enlace_status_t */
+    ENLACE_RFID = 4,   /* porta -> porteiro (próxima etapa). dados: UID da tag */
+} enlace_tipo_t;
+
+typedef enum { ENLACE_MOTIVO_FACE = 1, ENLACE_MOTIVO_SERVIDOR = 2, ENLACE_MOTIVO_TESTE = 3 } enlace_motivo_t;
+
+typedef struct __attribute__((packed)) {
+    uint8_t aberta;      /* porta aberta agora (relé acionado) */
+    int8_t rssi_dbm;     /* RSSI do último quadro do porteiro recebido pelo nó (0 = nenhum ainda) */
+    uint16_t aberturas;  /* acionamentos desde o boot */
+    uint32_t uptime_s;
+} enlace_status_t;
+
+#define ENLACE_MAX_DADOS 32
+#define ENLACE_MAX_QUADRO (7 + ENLACE_MAX_DADOS + 8)
+#define ENLACE_BLOCO_CONTADOR 64
+
+typedef struct {
+    uint8_t tipo;
+    uint8_t origem;
+    uint32_t contador;
+    uint8_t len;
+    uint8_t dados[ENLACE_MAX_DADOS];
+} enlace_msg_t;
+
+/* Chave de 16 B e origem desta placa. Lê da NVS o contador de envio e os últimos contadores aceitos. */
+esp_err_t enlace_iniciar(const uint8_t chave[16], uint8_t origem);
+
+/* Converte "00112233..." (32 dígitos hexadecimais) em 16 B. */
+bool enlace_chave_hex(const char *hex, uint8_t chave[16]);
+
+/* Monta um quadro com o próximo contador. Devolve o tamanho (0 em erro) e o contador usado. */
+size_t enlace_montar(uint8_t tipo, const void *dados, size_t len, uint8_t *quadro, uint32_t *contador);
+
+/* Confere a tag e decifra. false = quadro de outra rede, corrompido ou forjado. Não verifica repetição. */
+bool enlace_ler(const uint8_t *quadro, size_t len, enlace_msg_t *m);
+
+/* Último contador aceito da origem (0 = nenhum). */
+uint32_t enlace_ultimo(uint8_t origem);
+
+/* Registra o contador como aceito; persistir = gravar na NVS (usar no ABRIR, não no STATUS). */
+void enlace_aceitar(const enlace_msg_t *m, bool persistir);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* ENLACE_H */

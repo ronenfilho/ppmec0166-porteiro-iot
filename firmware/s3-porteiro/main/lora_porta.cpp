@@ -9,6 +9,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "enlace.h"
+#include "freertos/queue.h"
+#include "secrets.h"
+#include "sinc_mqtt.hpp"
 #include "sx1276.h"
 #include <cstdio>
 #include <cstring>
@@ -19,7 +23,6 @@ namespace {
 
 // Tudo na fileira de bornes 9-14 da placa base. (O GPIO 13 "preso em 0" de 30/out era um fio mal ligado, não a placa.)
 constexpr int PIN_SCK = 12, PIN_MOSI = 11, PIN_MISO = 13, PIN_NSS = 10, PIN_RST = 9;
-constexpr int INTERVALO_HELLO_MS = 10000;
 
 SemaphoreHandle_t s_mutex;
 LoraEstado s_estado;
@@ -30,44 +33,187 @@ struct Trava {
     ~Trava() { xSemaphoreGive(s_mutex); }
 };
 
-// Primeira versão (validação da ligação e do enlace): envia "hello" periódico e registra o que receber.
-// O comando ABRIR (com AES-128 e contador) vem na sequência.
+constexpr int LORA_TENTATIVAS = 3;
+constexpr int LORA_ESPERA_ACK_MS = 700;      // ABRIR (~50 ms no ar) + gravação na NVS do nó + ACK (~50 ms) com folga
+constexpr int LORA_INTERVALO_ABRIR_S = 5;    // o nó mantém a porta aberta por 3 s
+constexpr int LORA_PORTA_OFFLINE_S = 90;     // o nó manda STATUS a cada ~30 s
+
+struct Pedido {
+    LoraMotivo motivo;
+    char quem[40];
+};
+QueueHandle_t s_fila;
+int64_t s_ultimo_abrir_us = 0;
+int64_t s_ultimo_status_us = 0;
+
+const char *nome_motivo(LoraMotivo m)
+{
+    switch (m) {
+    case LoraMotivo::Face: return "face";
+    case LoraMotivo::Servidor: return "servidor";
+    default: return "teste";
+    }
+}
+
+// Publica o estado do nó da porta no servidor (retido), na mudança e a cada STATUS.
+void publicar_porta()
+{
+    LoraEstado e = lora_estado();
+    char txt[320];
+    snprintf(txt, sizeof(txt),
+             "{\"online\":%s,\"aberta\":%s,\"rssi_no\":%d,\"rssi\":%d,\"snr\":%.1f,\"aberturas\":%d,\"uptime_s\":%d,"
+             "\"comandos\":%d,\"confirmados\":%d,\"sem_resposta\":%d,\"ultimo_comando\":\"%s\","
+             "\"ultimo_resultado\":\"%s\",\"latencia_ms\":%.0f,\"via\":\"lora/porteiro-s3\"}",
+             e.porta_online ? "true" : "false", e.porta_aberta ? "true" : "false", e.porta_rssi_no, e.rssi, e.snr,
+             e.porta_aberturas, e.porta_uptime_s, e.comandos, e.confirmados, e.sem_resposta, e.ultimo_comando.c_str(),
+             e.ultimo_resultado.c_str(), e.ultima_latencia_ms);
+    sinc_publicar_porta(txt);
+}
+
+// Trata um quadro recebido. Devolve o contador confirmado se for o ACK esperado (0 caso contrário).
+uint32_t tratar(const uint8_t *buf, const sx1276_rx_info_t &info, uint32_t esperando)
+{
+    enlace_msg_t m;
+    if (!enlace_ler(buf, info.len, &m)) {
+        Trava t;
+        s_estado.rejeitados++;
+        return 0;
+    }
+    if (m.contador <= enlace_ultimo(m.origem)) {
+        Trava t;
+        s_estado.repetidos++;
+        return 0;
+    }
+    enlace_aceitar(&m, false);
+    {
+        Trava t;
+        s_estado.recebidos++;
+        s_estado.rssi = info.rssi_dbm;
+        s_estado.snr = info.snr_db;
+        s_ultimo_rx_us = esp_timer_get_time();
+    }
+    if (m.tipo == ENLACE_STATUS && m.len >= sizeof(enlace_status_t)) {
+        enlace_status_t st;
+        memcpy(&st, m.dados, sizeof(st));
+        {
+            Trava t;
+            s_estado.porta_online = true;
+            s_estado.porta_aberta = st.aberta;
+            s_estado.porta_rssi_no = st.rssi_dbm;
+            s_estado.porta_aberturas = st.aberturas;
+            s_estado.porta_uptime_s = st.uptime_s;
+            s_ultimo_status_us = esp_timer_get_time();
+        }
+        publicar_porta();
+    } else if (m.tipo == ENLACE_ACK && m.len >= 5) {
+        uint32_t c;
+        memcpy(&c, m.dados, 4);
+        Trava t;
+        s_estado.porta_online = true;
+        s_ultimo_status_us = esp_timer_get_time();
+        if (c == esperando) {
+            s_estado.porta_aberta = true;
+            return c;
+        }
+    } else {
+        ESP_LOGW(TAG, "quadro tipo %u da origem %u ignorado", m.tipo, m.origem);
+    }
+    return 0;
+}
+
+// Envia o ABRIR e espera o ACK, retransmitindo o mesmo quadro (o nó aciona uma vez só e reconfirma as repetições).
+void abrir(const Pedido &p)
+{
+    uint8_t motivo = (uint8_t)p.motivo;
+    uint8_t q[ENLACE_MAX_QUADRO];
+    uint32_t c = 0;
+    size_t n = enlace_montar(ENLACE_ABRIR, &motivo, 1, q, &c);
+    if (!n) {
+        return;
+    }
+    std::string desc = nome_motivo(p.motivo);
+    if (p.quem[0]) {
+        desc += std::string(": ") + p.quem;
+    }
+    int64_t t0 = esp_timer_get_time();
+    uint32_t ok = 0;
+    int tentativa = 0;
+    while (!ok && tentativa < LORA_TENTATIVAS) {
+        tentativa++;
+        float airtime = 0;
+        if (sx1276_enviar(q, n, 1000, &airtime) == ESP_OK) {
+            Trava t;
+            s_estado.enviados++;
+        }
+        sx1276_receber();
+        int64_t limite = esp_timer_get_time() + LORA_ESPERA_ACK_MS * 1000LL + (esp_random() % 200) * 1000LL;
+        while (!ok && esp_timer_get_time() < limite) {
+            uint8_t buf[256];
+            sx1276_rx_info_t info;
+            if (sx1276_ler_pacote(buf, sizeof(buf), &info)) {
+                ok = tratar(buf, info, c);
+            } else {
+                vTaskDelay(pdMS_TO_TICKS(5));
+            }
+        }
+    }
+    float ms = (esp_timer_get_time() - t0) / 1000.0f;
+    {
+        Trava t;
+        s_estado.comandos++;
+        s_estado.ultimo_comando = desc;
+        s_estado.ultimas_tentativas = tentativa;
+        if (ok) {
+            s_estado.confirmados++;
+            s_estado.ultimo_resultado = "confirmado";
+            s_estado.ultima_latencia_ms = ms;
+        } else {
+            s_estado.sem_resposta++;
+            s_estado.ultimo_resultado = "sem_resposta";
+        }
+    }
+    if (ok) {
+        ESP_LOGI(TAG, "ABRIR #%lu (%s) confirmado em %.0f ms, %d envio(s)", (unsigned long)c, desc.c_str(), ms,
+                 tentativa);
+    } else {
+        ESP_LOGW(TAG, "ABRIR #%lu (%s) sem resposta do no da porta apos %d envios", (unsigned long)c, desc.c_str(),
+                 tentativa);
+    }
+    publicar_porta();
+}
+
 void tarefa(void *)
 {
-    uint8_t mac[6];
-    esp_read_mac(mac, ESP_MAC_WIFI_STA);
-    char id[8];
-    snprintf(id, sizeof(id), "%02X%02X", mac[4], mac[5]);
-    int n = 0;
-    int64_t proximo = esp_timer_get_time();
     sx1276_receber();
+    int64_t ultima_publicacao = 0;
     while (true) {
+        Pedido p;
+        if (xQueueReceive(s_fila, &p, 0) == pdTRUE) {
+            abrir(p);
+            continue;
+        }
         uint8_t buf[256];
         sx1276_rx_info_t info;
-        if (sx1276_ler_pacote(buf, sizeof(buf) - 1, &info)) {
-            buf[info.len] = 0;
-            {
-                Trava t;
-                s_estado.recebidos++;
-                s_estado.ultimo.assign((const char *)buf, info.len);
-                s_estado.rssi = info.rssi_dbm;
-                s_estado.snr = info.snr_db;
-                s_ultimo_rx_us = esp_timer_get_time();
-            }
-            ESP_LOGI(TAG, "recebido \"%s\" (%u B, RSSI %d dBm, SNR %.1f dB%s)", (const char *)buf, (unsigned)info.len,
-                     info.rssi_dbm, info.snr_db, info.crc_ok ? "" : ", CRC ruim");
+        if (sx1276_ler_pacote(buf, sizeof(buf), &info)) {
+            tratar(buf, info, 0);
         }
-        if (esp_timer_get_time() >= proximo) {
-            char msg[48];
-            int len = snprintf(msg, sizeof(msg), "hello #%d de porteiro-%s", n++, id);
-            float airtime = 0;
-            if (sx1276_enviar((const uint8_t *)msg, len, 3000, &airtime) == ESP_OK) {
-                Trava t;
-                s_estado.enviados++;
+        int64_t agora = esp_timer_get_time();
+        bool caiu = false;
+        {
+            Trava t;
+            if (s_estado.porta_online && agora - s_ultimo_status_us > LORA_PORTA_OFFLINE_S * 1000000LL) {
+                s_estado.porta_online = false;
+                s_estado.porta_aberta = false;
+                caiu = true;
             }
-            sx1276_receber();
-            // sorteio de até 1 s: evita transmitir sempre junto com o outro nó
-            proximo = esp_timer_get_time() + (INTERVALO_HELLO_MS + esp_random() % 1000) * 1000LL;
+        }
+        if (caiu) {
+            ESP_LOGW(TAG, "no da porta sem STATUS ha %d s: offline", LORA_PORTA_OFFLINE_S);
+            publicar_porta();
+        } else if (agora - ultima_publicacao > 60 * 1000000LL) {
+            // o servidor pode ter reiniciado ou o MQTT ter caído: republica o retido de tempos em tempos
+            ultima_publicacao = agora;
+            publicar_porta();
         }
         vTaskDelay(pdMS_TO_TICKS(20));
     }
@@ -181,6 +327,7 @@ static std::string testar_continuidade()
 void lora_start()
 {
     s_mutex = xSemaphoreCreateMutex();
+    s_fila = xQueueCreate(4, sizeof(Pedido));
     s_estado.continuidade = testar_continuidade();
     ESP_LOGI(TAG, "montagem: %s", s_estado.continuidade.c_str());
     sx1276_reset(PIN_RST);
@@ -244,9 +391,15 @@ void lora_start()
         ESP_LOGE(TAG, "falha ao configurar o SX1276");
         return;
     }
+    uint8_t chave[16];
+    if (!enlace_chave_hex(LORA_CHAVE, chave) || enlace_iniciar(chave, ENLACE_ORIGEM_PORTEIRO) != ESP_OK) {
+        ESP_LOGE(TAG, "LORA_CHAVE invalida no secrets.h (32 digitos hexadecimais)");
+        return;
+    }
     s_estado.ok = true;
     ESP_LOGI(TAG, "SX1276 encontrado (versao 0x%02x): 915 MHz, SF7, 14 dBm", versao);
-    xTaskCreatePinnedToCore(tarefa, "lora", 4096, nullptr, 3, nullptr, 0);
+    // pilha interna: a tarefa grava o contador na NVS (flash), o que não pode acontecer com a pilha na PSRAM
+    xTaskCreatePinnedToCore(tarefa, "lora", 6144, nullptr, 3, nullptr, 0);
 }
 
 LoraEstado lora_estado()
@@ -258,4 +411,26 @@ LoraEstado lora_estado()
     LoraEstado e = s_estado;
     e.segundos_desde_ultimo = s_ultimo_rx_us ? (esp_timer_get_time() - s_ultimo_rx_us) / 1e6f : -1;
     return e;
+}
+
+void lora_abrir(LoraMotivo motivo, const std::string &quem)
+{
+    if (!s_fila) {
+        return;
+    }
+    {
+        Trava t;
+        if (!s_estado.ok) {
+            return;
+        }
+        int64_t agora = esp_timer_get_time();
+        if (s_ultimo_abrir_us && agora - s_ultimo_abrir_us < LORA_INTERVALO_ABRIR_S * 1000000LL) {
+            s_estado.ignorados++;
+            return;
+        }
+        s_ultimo_abrir_us = agora;
+    }
+    Pedido p = {motivo, {}};
+    snprintf(p.quem, sizeof(p.quem), "%s", quem.c_str());
+    xQueueSend(s_fila, &p, 0);
 }
