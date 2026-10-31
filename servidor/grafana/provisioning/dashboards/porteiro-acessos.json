@@ -439,8 +439,8 @@
             "type": "frser-sqlite-datasource",
             "uid": "porteiro-sqlite"
           },
-          "queryText": "SELECT coalesce(p.nome, 'desconhecido') AS pessoa, SUM(e.metodo = 'face') AS face, SUM(e.metodo = 'rfid') AS rfid, SUM(e.resultado = 'liberado') AS liberados, SUM(e.resultado = 'negado') AS negados, COUNT(*) AS total, datetime(MAX(e.ts), 'unixepoch', 'localtime') AS ultimo_acesso FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY total DESC LIMIT 30",
-          "rawQueryText": "SELECT coalesce(p.nome, 'desconhecido') AS pessoa, SUM(e.metodo = 'face') AS face, SUM(e.metodo = 'rfid') AS rfid, SUM(e.resultado = 'liberado') AS liberados, SUM(e.resultado = 'negado') AS negados, COUNT(*) AS total, datetime(MAX(e.ts), 'unixepoch', 'localtime') AS ultimo_acesso FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY total DESC LIMIT 30",
+          "queryText": "SELECT coalesce(p.nome, e.nome_local || ' (só no porteiro)', 'desconhecido') AS pessoa, SUM(e.metodo = 'face') AS face, SUM(e.metodo = 'rfid') AS rfid, SUM(e.resultado = 'liberado') AS liberados, SUM(e.resultado = 'negado') AS negados, COUNT(*) AS total, datetime(MAX(e.ts), 'unixepoch', 'localtime') AS ultimo_acesso FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY total DESC LIMIT 30",
+          "rawQueryText": "SELECT coalesce(p.nome, e.nome_local || ' (só no porteiro)', 'desconhecido') AS pessoa, SUM(e.metodo = 'face') AS face, SUM(e.metodo = 'rfid') AS rfid, SUM(e.resultado = 'liberado') AS liberados, SUM(e.resultado = 'negado') AS negados, COUNT(*) AS total, datetime(MAX(e.ts), 'unixepoch', 'localtime') AS ultimo_acesso FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY total DESC LIMIT 30",
           "queryType": "table",
           "timeColumns": []
         }
@@ -468,8 +468,8 @@
             "type": "frser-sqlite-datasource",
             "uid": "porteiro-sqlite"
           },
-          "queryText": "SELECT e.ts AS time, coalesce(p.nome, 'desconhecido') AS pessoa, e.metodo AS metodo, e.resultado AS resultado, round(e.similaridade, 3) AS similaridade, e.num_pessoas AS pessoas_na_cena, round(e.latencia_ms) AS latencia_ms, e.no_id AS no FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} ORDER BY e.ts DESC LIMIT 300",
-          "rawQueryText": "SELECT e.ts AS time, coalesce(p.nome, 'desconhecido') AS pessoa, e.metodo AS metodo, e.resultado AS resultado, round(e.similaridade, 3) AS similaridade, e.num_pessoas AS pessoas_na_cena, round(e.latencia_ms) AS latencia_ms, e.no_id AS no FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} ORDER BY e.ts DESC LIMIT 300",
+          "queryText": "SELECT e.ts AS time, coalesce(p.nome, e.nome_local || ' (só no porteiro)', 'desconhecido') AS pessoa, e.metodo AS metodo, e.resultado AS resultado, round(e.similaridade, 3) AS similaridade, e.num_pessoas AS pessoas_na_cena, round(e.latencia_ms) AS latencia_ms, e.no_id AS no FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} ORDER BY e.ts DESC LIMIT 300",
+          "rawQueryText": "SELECT e.ts AS time, coalesce(p.nome, e.nome_local || ' (só no porteiro)', 'desconhecido') AS pessoa, e.metodo AS metodo, e.resultado AS resultado, round(e.similaridade, 3) AS similaridade, e.num_pessoas AS pessoas_na_cena, round(e.latencia_ms) AS latencia_ms, e.no_id AS no FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} ORDER BY e.ts DESC LIMIT 300",
           "queryType": "table",
           "timeColumns": [
             "time"

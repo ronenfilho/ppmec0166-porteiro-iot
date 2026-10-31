@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS eventos (
     resultado TEXT NOT NULL CHECK (resultado IN ('liberado', 'negado')),
     similaridade REAL,
     num_pessoas INTEGER,
-    latencia_ms REAL
+    latencia_ms REAL,
+    nome_local TEXT  -- reconhecido por um cadastro que só existe no nó (sem pessoa_id): nome informado pelo nó
 );
 CREATE INDEX IF NOT EXISTS eventos_ts ON eventos(ts);
 """
@@ -68,6 +69,9 @@ class Banco:
         self._con.row_factory = sqlite3.Row
         self._con.execute("PRAGMA journal_mode = WAL")
         self._con.executescript(ESQUEMA)
+        colunas = {r[1] for r in self._con.execute("PRAGMA table_info(eventos)")}
+        if "nome_local" not in colunas:  # banco criado antes de 31/out/2026
+            self._con.execute("ALTER TABLE eventos ADD COLUMN nome_local TEXT")
         self._trava = threading.Lock()  # a API e o cliente MQTT escrevem de threads diferentes
 
     def _exec(self, sql, args=()):
@@ -149,16 +153,20 @@ class Banco:
 
     # --- eventos e nós -------------------------------------------------------------------------------------------
     def registrar_evento(self, metodo, resultado, ts=None, no_id=None, pessoa_id=None, similaridade=None,
-                         num_pessoas=None, latencia_ms=None):
+                         num_pessoas=None, latencia_ms=None, nome_local=None):
         if pessoa_id is not None and not self.pessoa(pessoa_id):
             pessoa_id = None  # pessoa já excluída (ou id local do nó): o evento fica anônimo
+            nome_local = None
+        if pessoa_id is not None:
+            nome_local = None  # o nome vem do cadastro do servidor (e some se a pessoa for excluída)
         return self._exec("""INSERT INTO eventos (ts, no_id, metodo, pessoa_id, resultado, similaridade, num_pessoas,
-                             latencia_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                             latencia_ms, nome_local) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                           (ts or time.time(), no_id, metodo, pessoa_id, resultado, similaridade, num_pessoas,
-                           latencia_ms)).lastrowid
+                           latencia_ms, nome_local)).lastrowid
 
     def listar_eventos(self, limite=100):
-        return self._todos("""SELECT e.*, p.nome FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id
+        return self._todos("""SELECT e.*, coalesce(p.nome, e.nome_local || ' (só no porteiro)') AS nome
+                              FROM eventos e LEFT JOIN pessoas p ON p.id = e.pessoa_id
                               ORDER BY e.ts DESC LIMIT ?""", (limite,))
 
     def atualizar_no(self, no_id, tipo, online, versao=None, status=None):

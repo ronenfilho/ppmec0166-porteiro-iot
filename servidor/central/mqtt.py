@@ -7,7 +7,8 @@ Publica:
   porteiro/porta/comando      "ABRIR" quando o servidor libera um acesso (RFID); o S3 repassa por LoRa ao nó da porta.
                               O acesso por rosto não passa por aqui: o S3 abre direto pelo rádio ao reconhecer
 Assina:
-  porteiro/eventos            {ts, metodo:"face", pessoa_id, similaridade, resultado, num_pessoas, latencia_ms, no}
+  porteiro/eventos            {ts, metodo:"face", pessoa_id, similaridade, resultado, num_pessoas, latencia_ms, no, nome};
+                              nome só é guardado quando não há pessoa_id (cadastro que existe apenas no nó)
   porteiro/rfid/leitura       {ts, uid, no}
   porteiro/+/status           {online, versao, ...} e LWT; porteiro/porta/status é o nó da porta, publicado pelo S3
                               com o que o nó informa pelo rádio (aberta, RSSI, aberturas, último comando)
@@ -134,7 +135,8 @@ class Ponte:
             resultado = d.get("resultado") or ("liberado" if d.get("pessoa_id") is not None else "negado")
             self.banco.registrar_evento("face", resultado, ts=d.get("ts"), no_id=d.get("no", "porteiro-s3"),
                                         pessoa_id=d.get("pessoa_id"), similaridade=d.get("similaridade"),
-                                        num_pessoas=d.get("num_pessoas"), latencia_ms=d.get("latencia_ms"))
+                                        num_pessoas=d.get("num_pessoas"), latencia_ms=d.get("latencia_ms"),
+                                        nome_local=d.get("nome") if d.get("pessoa_id") is None else None)
         except Exception:
             log.exception("evento inválido: %r", msg.payload[:200])
 

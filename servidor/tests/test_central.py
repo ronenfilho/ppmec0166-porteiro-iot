@@ -135,6 +135,12 @@ def test_ponte_rfid_e_eventos(tmp_path):
                                                        "resultado": "liberado", "num_pessoas": 1}))
     ev = banco.listar_eventos()
     assert len(ev) == 3 and ev[0]["metodo"] == "face" and ev[0]["nome"] == "Ana"
+    # reconhecido por um cadastro que só existe no S3: o nome informado pelo nó aparece, marcado
+    ponte._evento(None, None, msg("porteiro/eventos", {"metodo": "face", "pessoa_id": None, "nome": "Lidia",
+                                                       "resultado": "liberado", "similaridade": 0.8}))
+    assert banco.listar_eventos()[0]["nome"] == "Lidia (só no porteiro)"
+    ponte._evento(None, None, msg("porteiro/eventos", {"metodo": "face", "pessoa_id": None, "resultado": "negado"}))
+    assert banco.listar_eventos()[0]["nome"] is None
     # rosto liberado: o S3 já abriu pelo rádio, o servidor não repete o comando
     assert [t for t, *_ in ponte.c.pub].count("porteiro/porta/comando") == 1
 
