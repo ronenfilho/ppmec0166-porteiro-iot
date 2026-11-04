@@ -126,8 +126,9 @@ void publicar_porta()
     sinc_publicar_porta(txt);
 }
 
-// Trata um quadro recebido. Devolve o contador confirmado se for o ACK esperado (0 caso contrário).
-uint32_t tratar(const uint8_t *buf, const sx1276_rx_info_t &info, uint32_t esperando)
+// Trata um quadro recebido. Devolve o contador confirmado se for o ACK esperado (0 caso contrário). Se o ACK esperado
+// vier com ENLACE_ACK_ECO_ANTIGO, devolve 0 e marca *eco_antigo, para o ABRIR ser remontado com o eco novo.
+uint32_t tratar(const uint8_t *buf, const sx1276_rx_info_t &info, uint32_t esperando, bool *eco_antigo = nullptr)
 {
     enlace_msg_t m;
     if (!enlace_ler(buf, info.len, &m)) {
@@ -140,7 +141,8 @@ uint32_t tratar(const uint8_t *buf, const sx1276_rx_info_t &info, uint32_t esper
         s_estado.repetidos++;
         return 0;
     }
-    enlace_aceitar(&m, false);
+    // RFID na NVS: uma leitura de tag autorizada gravada pelo ar não volta a valer depois de um reinício do S3
+    enlace_aceitar(&m, m.tipo == ENLACE_RFID);
     {
         Trava t;
         s_estado.recebidos++;
@@ -168,6 +170,13 @@ uint32_t tratar(const uint8_t *buf, const sx1276_rx_info_t &info, uint32_t esper
         s_estado.porta_online = true;
         s_ultimo_status_us = esp_timer_get_time();
         if (c == esperando) {
+            if (m.dados[4] == ENLACE_ACK_ECO_ANTIGO) {
+                s_estado.eco_antigo++;
+                if (eco_antigo) {
+                    *eco_antigo = true;
+                }
+                return 0;
+            }
             s_estado.porta_aberta = true;
             return c;
         }
@@ -179,16 +188,27 @@ uint32_t tratar(const uint8_t *buf, const sx1276_rx_info_t &info, uint32_t esper
     return 0;
 }
 
+// Monta o ABRIR com o eco de recência: o último contador da porta recebido (ver enlace.h).
+size_t montar_abrir(const Pedido &p, uint8_t *q, uint32_t *c)
+{
+    uint8_t d[5];
+    d[0] = (uint8_t)p.motivo;
+    uint32_t eco = enlace_ultimo(ENLACE_ORIGEM_PORTA);
+    memcpy(d + 1, &eco, 4);
+    return enlace_montar(ENLACE_ABRIR, d, sizeof(d), q, c);
+}
+
 // Envia o ABRIR e espera o ACK, retransmitindo o mesmo quadro (o nó aciona uma vez só e reconfirma as repetições).
+// Se a porta recusar por eco antigo, o ACK dela já atualizou o eco: remonta uma vez com contador novo.
 void abrir(const Pedido &p)
 {
-    uint8_t motivo = (uint8_t)p.motivo;
     uint8_t q[ENLACE_MAX_QUADRO];
     uint32_t c = 0;
-    size_t n = enlace_montar(ENLACE_ABRIR, &motivo, 1, q, &c);
+    size_t n = montar_abrir(p, q, &c);
     if (!n) {
         return;
     }
+    bool remontado = false;
     std::string desc = nome_motivo(p.motivo);
     if (p.quem[0]) {
         desc += std::string(": ") + p.quem;
@@ -209,7 +229,19 @@ void abrir(const Pedido &p)
             uint8_t buf[256];
             sx1276_rx_info_t info;
             if (sx1276_ler_pacote(buf, sizeof(buf), &info)) {
-                ok = tratar(buf, info, c);
+                bool eco_antigo = false;
+                ok = tratar(buf, info, c, &eco_antigo);
+                if (eco_antigo && !remontado) {
+                    remontado = true;
+                    ESP_LOGW(TAG, "ABRIR #%lu recusado pela porta (eco antigo): remontando com o eco novo",
+                             (unsigned long)c);
+                    n = montar_abrir(p, q, &c);
+                    if (!n) {
+                        break;
+                    }
+                    tentativa = 0;
+                    limite = 0; // envia o quadro novo já
+                }
             } else {
                 vTaskDelay(pdMS_TO_TICKS(5));
             }

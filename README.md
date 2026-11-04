@@ -13,7 +13,7 @@ Sistema IoT de dois nós em que toda a inferência de visão roda **no microcont
 2. O S3 executa localmente, com [ESP-DL](https://github.com/espressif/esp-dl):
    - **contagem de pessoas** (detector de pedestres);
    - **reconhecimento facial**: detecção de rosto, embedding com MobileFaceNet e comparação por cosseno com a base cadastrada, que guarda só embeddings e nunca fotos.
-3. O resultado volta para a página. Se alguém foi reconhecido, o S3 manda o comando **ABRIR por LoRa** (915 MHz, AES-128-GCM com contador contra repetição) ao **nó da porta**, um ESP32 DevKit com o shield LoRa e o atuador (relé, LED RGB e buzzer). O evento vai por **MQTT** ao servidor central, que guarda o cadastro, o histórico e o dashboard.
+3. O resultado volta para a página. Se alguém foi reconhecido, o S3 manda o comando **ABRIR por LoRa** (915 MHz, AES-128-GCM com contador contra repetição e prova de recência; ver [docs/seguranca.md](docs/seguranca.md)) ao **nó da porta**, um ESP32 DevKit com o shield LoRa e o atuador (relé, LED RGB e buzzer). O evento vai por **MQTT** ao servidor central, que guarda o cadastro, o histórico e o dashboard.
 
 A decisão e a base biométrica ficam no nó fixo; o celular atua apenas como câmera remota.
 

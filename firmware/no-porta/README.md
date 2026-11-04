@@ -9,6 +9,7 @@ Definido em [componentes/porteiro_lora/enlace.h](../componentes/porteiro_lora/en
 - **AES-128-GCM** com chave pré-compartilhada (`LORA_CHAVE`): o quadro é cifrado e autenticado, e um quadro forjado ou de outra rede é descartado.
 - **Contador por origem** contra repetição. O nó só aciona com um contador maior que o do último ABRIR aceito, que fica gravado na NVS antes de acionar. Um comando capturado e retransmitido depois é recusado, mesmo depois de um reinício.
 - **ACK com até 3 envios.** Se o ACK se perder, o S3 retransmite o mesmo quadro e o nó só reconfirma, sem acionar de novo.
+- **Recência (eco, nov/2026).** O ABRIR leva o último contador do nó que o S3 recebeu, e o nó só aciona se ele estiver entre os seus 4 quadros mais recentes. Um ABRIR gravado com o rádio do nó bloqueado e entregue depois é recusado (`ECO_ANTIGO`), e o S3 remonta com o eco novo. Detalhes e testes em [docs/seguranca.md](../../docs/seguranca.md).
 
 Medido em 30/out/2026, com as placas a cerca de 1 m de distância: o ABRIR foi confirmado em **cerca de 128 ms** no primeiro envio, com RSSI de −33 dBm e SNR de 9,5 dB. Foram testadas as três origens: o teste pela página, o comando do servidor por MQTT e um rosto reconhecido no S3.
 

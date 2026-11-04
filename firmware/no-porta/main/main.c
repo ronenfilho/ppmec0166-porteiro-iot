@@ -123,12 +123,24 @@ static void enviar_status(void)
     enviar(ENLACE_STATUS, &st, sizeof(st));
 }
 
-static void ack(uint32_t contador, bool acionou)
+static void ack(uint32_t contador, enlace_ack_t resultado)
 {
     uint8_t d[5];
     memcpy(d, &contador, 4);
-    d[4] = acionou;
+    d[4] = (uint8_t)resultado;
     enviar(ENLACE_ACK, d, sizeof(d));
+}
+
+/* Recência do ABRIR: o eco é o último contador desta porta que o porteiro recebeu. Só vale se estiver entre os
+   ENLACE_JANELA_ECO quadros mais recentes que esta porta enviou (ver enlace.h). */
+static bool eco_recente(const enlace_msg_t *m)
+{
+    if (m->len < 5) {
+        return false;
+    }
+    uint32_t eco, proximo = enlace_proximo();
+    memcpy(&eco, m->dados + 1, 4);
+    return eco != 0 && eco < proximo && proximo - eco <= ENLACE_JANELA_ECO;
 }
 
 static void tratar(const uint8_t *buf, const sx1276_rx_info_t *info)
@@ -155,15 +167,20 @@ static void tratar(const uint8_t *buf, const sx1276_rx_info_t *info)
         return;
     }
     uint32_t ultimo = enlace_ultimo(m.origem);
-    if (m.contador > ultimo) {
+    if (m.contador > ultimo && !eco_recente(&m)) {
+        /* não aceita o contador: o porteiro remonta com o eco novo (o próprio ACK leva o contador atual da porta) */
+        ack(m.contador, ENLACE_ACK_ECO_ANTIGO);
+        ESP_LOGW(TAG, "ABRIR #%lu recusado: eco antigo (sem prova de recencia), possivel comando retido",
+                 (unsigned long)m.contador);
+    } else if (m.contador > ultimo) {
         enlace_aceitar(&m, true); /* grava antes de acionar: mesmo se reiniciar agora, não aciona de novo */
         porta(true);
-        ack(m.contador, true);
+        ack(m.contador, ENLACE_ACK_ACIONOU);
         ESP_LOGI(TAG, "ABRIR #%lu (motivo %u): porta aberta por %d ms (RSSI %d dBm, SNR %.1f dB)",
                  (unsigned long)m.contador, m.len ? m.dados[0] : 0, CONFIG_PORTA_TEMPO_ABERTA_MS, info->rssi_dbm,
                  info->snr_db);
     } else if (m.contador == ultimo) {
-        ack(m.contador, false); /* retransmissão do porteiro: o ACK anterior se perdeu */
+        ack(m.contador, ENLACE_ACK_REPETIDO); /* retransmissão do porteiro: o ACK anterior se perdeu */
         ESP_LOGI(TAG, "ABRIR #%lu repetido: reconfirmado sem acionar", (unsigned long)m.contador);
     } else {
         ESP_LOGW(TAG, "ABRIR #%lu recusado: contador antigo (ultimo %lu), possivel repeticao",

@@ -1,4 +1,5 @@
 #include "bancada.hpp"
+#include "lora_porta.hpp"
 
 // Bancada de compressão da galeria (avaliação offline, sem tocar na base de cadastros real).
 // Mede na própria placa o custo de busca por cadastro em cada formato e confere a busca TurboQuant 4 bits
@@ -424,6 +425,19 @@ std::string bancada_comando(char op, const uint8_t *p, size_t len)
         return bancada_sintetica(p, len);
     case 'K':
         return capacidade(p, len);
+    case 'A': // ABRIR de teste pelo LoRa (sem rede): espera o ACK e devolve os contadores do enlace
+    {
+        lora_abrir(LoraMotivo::Teste, "bancada");
+        vTaskDelay(pdMS_TO_TICKS(4000));
+        LoraEstado l = lora_estado();
+        char buf[300];
+        snprintf(buf, sizeof(buf),
+                 "{\"comandos\":%d,\"confirmados\":%d,\"sem_resposta\":%d,\"eco_antigo\":%d,\"repetidos\":%d,"
+                 "\"rejeitados\":%d,\"tentativas\":%d,\"latencia_ms\":%.0f,\"resultado\":\"%s\"}",
+                 l.comandos, l.confirmados, l.sem_resposta, l.eco_antigo, l.repetidos, l.rejeitados,
+                 l.ultimas_tentativas, l.ultima_latencia_ms, l.ultimo_resultado.c_str());
+        return buf;
+    }
     default:
         return json_erro("comando desconhecido");
     }

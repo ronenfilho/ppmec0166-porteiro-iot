@@ -9,7 +9,7 @@
 
 static const char *TAG = "enlace";
 
-#define VERSAO 0xA7
+#define VERSAO 0xA8 /* v2: ABRIR com eco de recência e ACK com código (ver enlace.h) */
 #define CAB 7
 #define TAG_LEN 8
 
@@ -127,6 +127,11 @@ bool enlace_ler(const uint8_t *quadro, size_t len, enlace_msg_t *m)
     nonce(m->origem, m->contador, n);
     return mbedtls_gcm_auth_decrypt(&s_gcm, m->len, n, sizeof(n), quadro, CAB, quadro + CAB + m->len, TAG_LEN,
                                     quadro + CAB, m->dados) == 0;
+}
+
+uint32_t enlace_proximo(void)
+{
+    return s_contador;
 }
 
 uint32_t enlace_ultimo(uint8_t origem)

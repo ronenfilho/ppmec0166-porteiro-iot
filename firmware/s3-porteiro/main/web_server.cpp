@@ -368,6 +368,7 @@ esp_err_t get_status(httpd_req_t *req)
     cJSON_AddStringToObject(lj, "sonda", l.sonda.c_str());
     cJSON_AddNumberToObject(lj, "rejeitados", l.rejeitados);
     cJSON_AddNumberToObject(lj, "repetidos", l.repetidos);
+    cJSON_AddNumberToObject(lj, "eco_antigo", l.eco_antigo);
     cJSON *pj = cJSON_AddObjectToObject(lj, "porta");
     cJSON_AddBoolToObject(pj, "online", l.porta_online);
     cJSON_AddBoolToObject(pj, "aberta", l.porta_aberta);

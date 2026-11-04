@@ -30,6 +30,7 @@ struct LoraEstado {
     std::string sonda;        // rádio ausente: GPIOs livres com pull-up; quem foi a 0 (encostar GND no pino do shield)
     int rejeitados = 0;       // quadros recebidos que não passaram na autenticação (outra rede, ruído, forjados)
     int repetidos = 0;        // autênticos, mas com contador já visto (retransmissão ou repetição)
+    int eco_antigo = 0;       // ABRIR recusados pela porta por falta de recência (eco fora da janela), depois remontados
     // nó da porta
     bool porta_online = false;
     bool porta_aberta = false;
