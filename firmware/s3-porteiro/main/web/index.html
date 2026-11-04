@@ -144,6 +144,25 @@ async function enviar(url, blob, extraHeaders = {}) {
   return j;
 }
 
+// Razão da decisão da regra da sala (docs/sala-de-aula.md), em linguagem do aluno.
+const MOTIVOS = {
+  livre: 'Acesso livre (professor/coordenação)',
+  horario: 'Horário da sua turma',
+  excecao: 'Sala liberada pelo professor',
+  aula_cancelada: 'Aula cancelada: sala bloqueada',
+  feriado: 'Feriado: sala bloqueada',
+  fora_do_horario: 'Fora do horário da sua turma',
+  sem_turma: 'Você não está em nenhuma turma desta sala',
+  desconhecido: 'Rosto sem cadastro na central',
+  sem_relogio: 'Relógio do porteiro ainda não sincronizado: só professores e coordenação entram',
+  sem_politica: 'Porteiro sem a política das turmas: só professores e coordenação entram',
+};
+function motivoTxt(a) {
+  if (!a || !a.motivo) return '';
+  const t = MOTIVOS[a.motivo] || a.motivo;
+  return a.turma && (a.motivo === 'horario' || a.motivo === 'excecao' || a.motivo === 'fora_do_horario') ? `${t} (${a.turma})` : t;
+}
+
 function desenhar(img, res) {
   const cv = $('cv'), g = cv.getContext('2d');
   cv.width = img.width; cv.height = img.height; cv.style.display = 'block';
@@ -174,9 +193,13 @@ $('fConsulta').onchange = async (ev) => {
     desenhar(bmp, res);
     const nomes = res.rostos.filter(f => f.reconhecido).map(f => f.nome);
     const desc = res.num_rostos - res.num_reconhecidos;
+    const ac = res.acesso || {};
+    const decisao = !nomes.length ? '' : ac.liberado
+      ? ` · <span class="ok">✅ acesso liberado: ${motivoTxt(ac)}</span>`
+      : ` · <span class="no">⛔ acesso negado: ${motivoTxt(ac)}</span>`;
     $('resumo').innerHTML = `<b>${res.num_pessoas}</b> pessoa(s) na foto · ` +
       (nomes.length ? `<span class="ok">reconhecido(s): ${nomes.join(', ')}</span>` : 'ninguém reconhecido') +
-      (desc > 0 ? ` · <span class="no">${desc} rosto(s) desconhecido(s)</span>` : '');
+      (desc > 0 ? ` · <span class="no">${desc} rosto(s) desconhecido(s)</span>` : '') + decisao;
     const t = res.tempos_ms;
     $('tempos').textContent = `ESP32-S3: decode ${t.decode.toFixed(0)} · pessoas ${t.pessoas.toFixed(0)} · ` +
       `rostos ${t.rostos.toFixed(0)} · reconhecer ${t.reconhecer.toFixed(0)} = ${t.inferencia_total.toFixed(0)} ms · ` +
@@ -315,12 +338,15 @@ async function laco() {
       const res = await enviar('/api/consulta', blob);
       if (!rodando) break;
       desenharOverlay(res);
-      const nomes = res.rostos.filter(f => f.reconhecido).map(f => f.nome);
+      // liberado = reconhecido E dentro da regra da sala (horário da turma, exceção ou livre)
+      const nomes = res.rostos.filter(f => f.reconhecido && f.acesso && f.acesso.liberado).map(f => f.nome);
+      const recusado = res.rostos.find(f => f.reconhecido && f.acesso && !f.acesso.liberado);
       if (nomes.length) {
         if (performance.now() - ultimoOk > SEGURA_OK && navigator.vibrate) navigator.vibrate(120);
         ultimoOk = performance.now(); nomesOk = [...new Set(nomes)];
       }
       if (performance.now() - ultimoOk < SEGURA_OK) estado('ok', '✅ Acesso liberado — ' + nomesOk.join(', '));
+      else if (recusado) estado('no', `⛔ ${recusado.nome}: ${motivoTxt(recusado.acesso)}`);
       else if (res.num_rostos > 0) estado('no', '⛔ Não reconhecido');
       else estado('', res.num_pessoas > 0 ? 'Centralize o rosto no oval' : 'Posicione o rosto no oval');
       n++;

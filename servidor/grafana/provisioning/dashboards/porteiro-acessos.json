@@ -737,6 +737,245 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 14,
+      "title": "Acessos negados por motivo",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 9
+      },
+      "description": "Negados por dia, pelo motivo que o porteiro (S3) informou: fora do horário, feriado, aula cancelada, sem turma, desconhecido, sem relógio. Eventos anteriores à sala de aula aparecem como 'sem motivo'.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT CAST(strftime('%s', date(e.ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, coalesce(e.motivo, 'sem motivo') AS serie, COUNT(*) AS negados FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.resultado = 'negado' GROUP BY 1, 2 ORDER BY 1",
+          "rawQueryText": "SELECT CAST(strftime('%s', date(e.ts, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS time, coalesce(e.motivo, 'sem motivo') AS serie, COUNT(*) AS negados FROM eventos e WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND e.resultado = 'negado' GROUP BY 1, 2 ORDER BY 1",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "barAlignment": 0,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          },
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "title": "Acessos por turma",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 9
+      },
+      "description": "Por turma: liberados no horário, por exceção, negados (e quantos por feriado) e alunos distintos que entraram.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT coalesce(t.codigo, '(sem turma)') AS turma, SUM(e.resultado = 'liberado' AND e.motivo = 'horario') AS no_horario, SUM(e.resultado = 'liberado' AND e.motivo = 'excecao') AS por_excecao, SUM(e.resultado = 'negado') AS negados, SUM(e.motivo = 'feriado') AS em_feriado, COUNT(DISTINCT CASE WHEN e.resultado = 'liberado' THEN e.pessoa_id END) AS alunos_que_entraram, datetime(MAX(e.ts), 'unixepoch', 'localtime') AS ultimo FROM eventos e LEFT JOIN turmas t ON t.id = e.turma_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND (e.turma_id IS NOT NULL OR e.motivo IS NOT NULL) GROUP BY 1 ORDER BY 2 DESC",
+          "rawQueryText": "SELECT coalesce(t.codigo, '(sem turma)') AS turma, SUM(e.resultado = 'liberado' AND e.motivo = 'horario') AS no_horario, SUM(e.resultado = 'liberado' AND e.motivo = 'excecao') AS por_excecao, SUM(e.resultado = 'negado') AS negados, SUM(e.motivo = 'feriado') AS em_feriado, COUNT(DISTINCT CASE WHEN e.resultado = 'liberado' THEN e.pessoa_id END) AS alunos_que_entraram, datetime(MAX(e.ts), 'unixepoch', 'localtime') AS ultimo FROM eventos e LEFT JOIN turmas t ON t.id = e.turma_id WHERE e.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND (e.turma_id IS NOT NULL OR e.motivo IS NOT NULL) GROUP BY 1 ORDER BY 2 DESC",
+          "queryType": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 16,
+      "title": "Sensor da porta: distância e presença",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 9
+      },
+      "description": "HC-SR04 do nó da porta (porteiro/porta/sensor). Distância em cm (vazio = sem leitura) e presença (0/1, eixo da direita).",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT CAST(l.ts AS INTEGER) AS time, l.distancia_cm AS distancia_cm, l.presenca AS presenca FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} ORDER BY 1",
+          "rawQueryText": "SELECT CAST(l.ts AS INTEGER) AS time, l.distancia_cm AS distancia_cm, l.presenca AS presenca FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} ORDER BY 1",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false
+          },
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "distancia_cm"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "lengthcm"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "presenca"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineInterpolation",
+                "value": "stepAfter"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "title": "Aproximações e passagens por hora",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 9
+      },
+      "description": "Os contadores do nó são acumulados desde o boot: a hora mostra MAX − MIN da janela (um reinício do nó no meio da hora subestima o valor).",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00:00', l.ts, 'unixepoch')) AS INTEGER) AS time, MAX(l.aproximacoes) - MIN(l.aproximacoes) AS aproximacoes, MAX(l.passagens) - MIN(l.passagens) AS passagens FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY 1",
+          "rawQueryText": "SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00:00', l.ts, 'unixepoch')) AS INTEGER) AS time, MAX(l.aproximacoes) - MIN(l.aproximacoes) AS aproximacoes, MAX(l.passagens) - MIN(l.passagens) AS passagens FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY 1",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "barAlignment": 0,
+            "lineWidth": 1,
+            "showPoints": "never"
+          },
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
     }
   ],
   "description": "Acessos por face e RFID registrados pelo servidor central (SQLite do porteiro)"

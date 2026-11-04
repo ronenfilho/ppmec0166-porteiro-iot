@@ -5,6 +5,7 @@
 #include "benchmark.hpp"
 #include "coleta_serial.hpp"
 #include "connect.h"
+#include "contexto.hpp"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_psram.h"
@@ -36,6 +37,7 @@ extern "C" void app_main(void)
     ESP_ERROR_CHECK(porteiro::init());
     coleta_serial_start(); // antes do Wi-Fi: a coleta pela USB não depende de rede
     lora_start();          // enlace com o nó da porta; não depende de rede nem do servidor
+    contexto_start();      // política e feriados guardados, modo da sala; funciona offline (falha segura)
 
 #if CONFIG_PORTEIRO_RUN_BENCHMARK
     run_benchmark();
@@ -54,6 +56,7 @@ extern "C" void app_main(void)
     }
     ESP_ERROR_CHECK(web_server_start());
     if (sta_ok) {
+        contexto_rede_ok(); // SNTP e consulta de feriados (API web)
         sinc_start(); // servidor central (cadastros e eventos por MQTT); só faz sentido com a rede que alcança o broker
     }
 

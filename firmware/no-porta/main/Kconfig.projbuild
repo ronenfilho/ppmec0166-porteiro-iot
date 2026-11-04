@@ -70,6 +70,28 @@ menu "No da porta"
         int "RC522 RST"
         default 27
 
+    # Sensor ultrassônico HC-SR04 (borda). Alimentar com 5 V (VIN); o ECHO é de 5 V e vai ao GPIO por um divisor
+    # (1 kOhm + 2 kOhm). GPIO 21 e 22 estão livres e não são de strapping; o ECHO usa o pull-down interno.
+    config PORTA_PIN_HCSR04_TRIG
+        int "HC-SR04 TRIG (-1 = sem sensor)"
+        default 21
+    config PORTA_PIN_HCSR04_ECHO
+        int "HC-SR04 ECHO, pelo divisor de tensao (-1 = sem sensor)"
+        default 22
+    config PORTA_PRESENCA_CM
+        int "Presenca: distancia abaixo desta (cm), por 2 leituras"
+        range 5 390
+        default 80
+    config PORTA_PASSAGEM_TRANCA_MS
+        int "Tranca depois da passagem detectada (ms)"
+        default 1000
+    config PORTA_INTERVALO_SENSOR_MS
+        int "Intervalo do SENSOR enquanto houver presenca (ms)"
+        default 15000
+    config PORTA_SEM_PORTEIRO_S
+        int "Modo seguro: segundos sem quadro do porteiro"
+        default 120
+
     config PORTA_TEMPO_ABERTA_MS
         int "Tempo com a porta aberta (ms)"
         default 3000

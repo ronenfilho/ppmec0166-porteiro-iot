@@ -13,6 +13,8 @@
 // Enlace (componentes/porteiro_lora/enlace.h): quadros AES-128-GCM com contador contra repetição. O porteiro manda
 // ABRIR e espera o ACK do nó, com até LORA_TENTATIVAS envios do mesmo quadro; o nó manda STATUS periódico, que vira o
 // retido porteiro/porta/status no servidor (online = STATUS recebido há menos de LORA_PORTA_OFFLINE_S).
+// RFID: a tag lida no nó é decidida aqui (contexto.hpp: tabela tags da política + regra da sala), com ABRIR ou NEGAR.
+// O nó também manda SENSOR (aproximação), repassado em porteiro/porta/sensor, e recebe o MODO da sala.
 
 #include <string>
 
@@ -46,7 +48,13 @@ struct LoraEstado {
     // RFID (leitor no nó da porta)
     int rfid_lidas = 0, rfid_negadas = 0, rfid_locais = 0;
     std::string rfid_ultimo_uid;
-    std::string rfid_ultima_decisao; // "servidor: liberado", "local: negado", ...
+    std::string rfid_ultima_decisao; // "liberado: horario", "negado: fora_do_horario", ...
+    // modo da sala (ENLACE_MODO) e sensor de aproximação do nó (ENLACE_SENSOR)
+    int modos_enviados = 0;
+    int porta_modo = -1;          // modo que a porta informou estar aplicando (-1 = nenhum SENSOR recebido)
+    int sensor_recebidos = 0;
+    int sensor_distancia_cm = -1; // -1 = sem leitura
+    int sensor_presenca = 0, sensor_aproximacoes = 0, sensor_passagens = 0;
 };
 
 enum class LoraMotivo { Face = 1, Servidor = 2, Teste = 3, RfidLocal = 4 };
@@ -57,6 +65,6 @@ LoraEstado lora_estado();
 // LORA_INTERVALO_ABRIR_S, para a aba Porteiro (várias consultas por segundo) e o comando do servidor (que repete o
 // evento de face) não acionarem a porta duas vezes.
 void lora_abrir(LoraMotivo motivo, const std::string &quem = "");
-// Decisão do servidor para a última tag lida (porteiro/rfid/decisao). Liberado: o ABRIR chega por porteiro/porta/comando;
-// negado: o S3 manda NEGAR ao nó. Sem decisão em LORA_RFID_ESPERA_MS, o S3 decide pela lista local de tags.
-void lora_rfid_decisao(const std::string &uid, bool liberado);
+// Modo da sala (enlace_modo_t) para o nó da porta: quadro ENLACE_MODO, sem ACK. false se o rádio não está pronto ou a
+// fila está cheia (quem chama tenta de novo).
+bool lora_enviar_modo(int modo);

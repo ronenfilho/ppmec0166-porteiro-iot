@@ -19,7 +19,9 @@ set(requires    human_face_recognition
                 mqtt
                 esp_app_format
                 esp_driver_spi
-                porteiro_lora)
+                porteiro_lora
+                esp_http_client
+                lwip)
 
 file(GLOB embed_files "${PROJECT_DIR}/faces/*.jpg")
 

@@ -37,7 +37,25 @@ typedef enum {
     ENLACE_STATUS = 3, /* porta -> porteiro, periódico. dados: enlace_status_t */
     ENLACE_RFID = 4,   /* porta -> porteiro. dados: UID da tag (4, 7 ou 10 B) */
     ENLACE_NEGAR = 5,  /* porteiro -> porta: tag recusada (LED vermelho e dois bipes). dados: [0] (reservado) */
+    ENLACE_SENSOR = 6, /* porta -> porteiro: medição de aproximação. dados: enlace_sensor_t (docs/sala-de-aula.md) */
+    ENLACE_MODO = 7,   /* porteiro -> porta: modo da sala, sem ACK. dados: [modo] (enlace_modo_t) */
 } enlace_tipo_t;
+
+typedef enum {
+    ENLACE_MODO_FECHADA = 0, /* fora do horário, feriado ou aula cancelada */
+    ENLACE_MODO_AULA = 1,    /* alguma turma no horário ou em exceção de liberar */
+    ENLACE_MODO_SEGURO = 2,  /* sem política ou sem relógio: falha segura */
+} enlace_modo_t;
+
+#define ENLACE_SENSOR_SEM_LEITURA 0xFFFF
+
+typedef struct __attribute__((packed)) {
+    uint16_t distancia_cm; /* ENLACE_SENSOR_SEM_LEITURA = sensor ausente ou sem eco */
+    uint8_t presenca;
+    uint16_t aproximacoes; /* desde o boot */
+    uint16_t passagens;    /* desde o boot */
+    uint8_t modo;          /* modo que a porta está aplicando (enlace_modo_t) */
+} enlace_sensor_t;
 
 typedef enum {
     ENLACE_MOTIVO_FACE = 1,

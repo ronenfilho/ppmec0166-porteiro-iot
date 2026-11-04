@@ -34,6 +34,14 @@ menu "Porteiro"
         help
             Mede latencia e memoria dos modelos sobre JPEGs embutidos (base propria bench.db) antes de subir a rede.
 
+    config PORTEIRO_FERIADOS_URL
+        string "URL padrao da API de feriados"
+        default "https://brasilapi.com.br/api/feriados/v1/{ano}"
+        help
+            Usada ate chegar porteiro/contexto/config {"feriados_url": "..."} (a ultima recebida fica na NVS).
+            {ano} e substituido pelo ano corrente. Aceita https:// (certificado validado pelo bundle do ESP-IDF) e
+            http:// (API simulada da central na rede local). A resposta deve ser uma lista [{"date","name"}].
+
     choice DB_FILE_SYSTEM
         prompt "database file system"
         default DB_FATFS_FLASH

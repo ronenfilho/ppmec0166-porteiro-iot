@@ -1,21 +1,25 @@
-"""Ponte MQTT do servidor central (contrato da §9 do backlog da entrega).
+"""Ponte MQTT do servidor central (contrato da §9 do backlog da entrega + docs/sala-de-aula.md).
 
 Publica:
   porteiro/cadastros/<id>     retido, {id, nome, versao_modelo, emb}; emb = 512 float32 LE em base64; vazio = exclusão
-  porteiro/rfid/autorizadas   retido, lista de UIDs ativos (cache offline do gateway)
-  porteiro/rfid/decisao       {uid, resultado, pessoa_id}
-  porteiro/porta/comando      "ABRIR" quando o servidor libera um acesso (RFID); o S3 repassa por LoRa ao nó da porta.
-                              O acesso por rosto não passa por aqui: o S3 abre direto pelo rádio ao reconhecer
+  porteiro/politica           retido, política da sala (turmas, horários, pessoas, exceções, livres, tags), `versao`
+                              crescente a cada mudança no banco. O S3 decide rosto E RFID com ela
+  porteiro/contexto/config    retido, {"feriados_url": ".../{ano}"}: de onde o S3 consulta os feriados
+  porteiro/porta/comando      "ABRIR" só pelo botão do painel; o S3 repassa por LoRa ao nó da porta
 Assina:
-  porteiro/eventos            {ts, metodo:"face", pessoa_id, similaridade, resultado, num_pessoas, latencia_ms, no, nome};
-                              nome só é guardado quando não há pessoa_id (cadastro que existe apenas no nó)
-  porteiro/rfid/leitura       {ts, uid, no}
+  porteiro/eventos            {ts, metodo: face|rfid, pessoa_id, uid, similaridade, resultado, motivo, turma_id,
+                              feriados_ok, num_pessoas, latencia_ms, no, nome}; nome só é guardado quando não há
+                              pessoa_id (cadastro que existe apenas no nó)
+  porteiro/contexto/feriados  retido, publicado pelo S3 depois de consultar a API: {ano, url, ok, consultado_em, feriados}
+  porteiro/porta/sensor       {ts, distancia_cm, presenca, aproximacoes, passagens, modo} (HC-SR04 do nó da porta)
   porteiro/+/status           {online, versao, ...} e LWT; porteiro/porta/status é o nó da porta, publicado pelo S3
-                              com o que o nó informa pelo rádio (aberta, RSSI, aberturas, último comando)
   porteiro/cadastros/novo     cadastro feito na página de um nó: {nome, emb, foto, id_local, consentimento, no}.
                               O servidor grava (origem "s3"), atribui o id global e republica o retido com origem_no e
                               id_local, para o nó só mapear o id em vez de cadastrar de novo
   porteiro/cadastros/+        só para limpar retidos órfãos (cadastro que não existe mais no banco)
+
+Desde nov/2026 a central NÃO decide RFID: não assina porteiro/rfid/leitura e não publica porteiro/rfid/decisao nem
+porteiro/rfid/autorizadas (o retido antigo é apagado ao conectar).
 """
 import base64
 import json
@@ -25,16 +29,35 @@ import time
 
 import paho.mqtt.client as mqtt
 
+from .config import FERIADOS_BRASILAPI
 from .fotos import reencodar
+from .politica import LIMITE_BYTES, montar_politica, serializar
 
 log = logging.getLogger("central.mqtt")
 TIPOS_NO = {"porteiro-s3": "s3", "porta": "porta-lora", "gateway": "gateway", "atuador": "c3", "porta-c3": "c3"}
 VERSAO_S3 = "mfn_s8_v1/esp-dl-3.3.13/s3"  # embedding calculado na própria placa
+SEM_LEITURA = 0xFFFF
 
 
 def payload_cadastro(pid, nome, vetor: bytes, versao, **extra):
     return json.dumps({"id": pid, "nome": nome, "versao_modelo": versao,
                        "emb": base64.b64encode(vetor).decode()} | extra, ensure_ascii=False)
+
+
+def _ts(v):
+    """Epoch do nó; sem relógio (SNTP) o S3 pode mandar uptime ou 0: aí vale a hora da central."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return time.time()
+    return v if v > 1.6e9 else time.time()
+
+
+def _int(v):
+    try:
+        return None if v is None else int(v)
+    except (TypeError, ValueError):
+        return None
 
 
 class Ponte:
@@ -49,7 +72,8 @@ class Ponte:
         c.on_connect = self._ao_conectar
         c.on_disconnect = self._ao_desconectar
         c.message_callback_add("porteiro/eventos", self._evento)
-        c.message_callback_add("porteiro/rfid/leitura", self._rfid)
+        c.message_callback_add("porteiro/contexto/feriados", self._feriados)
+        c.message_callback_add("porteiro/porta/sensor", self._sensor)
         c.message_callback_add("porteiro/+/status", self._status)
         c.message_callback_add("porteiro/cadastros/novo", self._novo)
         c.message_callback_add("porteiro/cadastros/+", self._retido)
@@ -77,14 +101,36 @@ class Ponte:
         """Abertura manual pelo painel: o S3 repassa o ABRIR por LoRa ao nó da porta."""
         self.c.publish("porteiro/porta/comando", "ABRIR", qos=1)
 
-    def publicar_autorizadas(self):
-        self.c.publish("porteiro/rfid/autorizadas", json.dumps(self.banco.tags_autorizadas()), qos=1, retain=True)
+    def montar_politica(self, versao):
+        return montar_politica(self.banco, versao, self.cfg.sala,
+                               {"antes": self.cfg.tolerancia_antes, "depois": self.cfg.tolerancia_depois})
+
+    def publicar_politica(self, nova=True):
+        """nova=True (mudança no banco) incrementa a versão; ao reconectar republica a versão atual."""
+        versao = self.banco.ler_contexto("politica_versao", 0)
+        if nova or not versao:
+            versao = self.banco.proxima_versao_politica()
+        pol = self.montar_politica(versao)
+        texto = serializar(pol)
+        if len(texto.encode()) > LIMITE_BYTES:
+            log.error("política v%d com %d bytes passa do limite do S3 (%d)", versao, len(texto.encode()), LIMITE_BYTES)
+        self.c.publish("porteiro/politica", texto, qos=1, retain=True)
+        self.banco.gravar_contexto("politica_publicada", {"versao": versao, "em": time.time(),
+                                                          "bytes": len(texto.encode())})
+        return pol
+
+    def publicar_contexto(self):
+        url = self.banco.ler_contexto("feriados_url", FERIADOS_BRASILAPI)
+        self.c.publish("porteiro/contexto/config", json.dumps({"feriados_url": url}, ensure_ascii=False), qos=1,
+                       retain=True)
 
     def republicar_tudo(self):
-        """Ao conectar: o banco é a fonte da verdade; republica todos os cadastros e a lista de tags."""
+        """Ao conectar: o banco é a fonte da verdade; republica cadastros, política e contexto."""
         for r in self.banco.embeddings_ativos():
             self.publicar_cadastro(r["id"], r["nome"], r["vetor"], r["versao_modelo"])
-        self.publicar_autorizadas()
+        self.c.publish("porteiro/rfid/autorizadas", b"", qos=1, retain=True)  # retido do contrato antigo
+        self.publicar_politica(nova=False)
+        self.publicar_contexto()
 
     # --- callbacks -----------------------------------------------------------------------------------------------
     def _ao_conectar(self, c, _ud, _flags, rc, _props):
@@ -93,8 +139,8 @@ class Ponte:
             return
         self.conectado = True
         log.info("conectado ao broker %s:%s", self.cfg.mqtt_host, self.cfg.mqtt_porta)
-        c.subscribe([("porteiro/eventos", 1), ("porteiro/rfid/leitura", 1), ("porteiro/+/status", 1),
-                     ("porteiro/cadastros/+", 1)])
+        c.subscribe([("porteiro/eventos", 1), ("porteiro/contexto/feriados", 1), ("porteiro/porta/sensor", 0),
+                     ("porteiro/+/status", 1), ("porteiro/cadastros/+", 1)])
         c.publish("porteiro/servidor/status", json.dumps({"online": True}), qos=1, retain=True)
         self.republicar_tudo()
 
@@ -134,36 +180,61 @@ class Ponte:
             log.exception("cadastro novo inválido (%d bytes)", len(msg.payload))
 
     def _evento(self, _c, _ud, msg):
+        """Acesso decidido pelo S3 (rosto ou tag). A central só registra; não abre a porta."""
         try:
             d = json.loads(msg.payload)
-            resultado = d.get("resultado") or ("liberado" if d.get("pessoa_id") is not None else "negado")
-            self.banco.registrar_evento("face", resultado, ts=d.get("ts"), no_id=d.get("no", "porteiro-s3"),
-                                        pessoa_id=d.get("pessoa_id"), similaridade=d.get("similaridade"),
-                                        num_pessoas=d.get("num_pessoas"), latencia_ms=d.get("latencia_ms"),
-                                        nome_local=d.get("nome") if d.get("pessoa_id") is None else None)
+            metodo = d.get("metodo") if d.get("metodo") in ("face", "rfid") else "face"
+            pid = _int(d.get("pessoa_id"))
+            uid = str(d["uid"]).strip().upper() if d.get("uid") else None
+            if metodo == "rfid" and pid is None and uid:
+                dono = self.banco.dono_da_tag(uid)
+                pid = dono["id"] if dono else None
+            resultado = d.get("resultado") if d.get("resultado") in ("liberado", "negado") else \
+                ("liberado" if pid is not None else "negado")
+            fok = d.get("feriados_ok")
+            self.banco.registrar_evento(
+                metodo, resultado, ts=_ts(d.get("ts")), no_id=d.get("no", "porteiro-s3"), pessoa_id=pid,
+                similaridade=d.get("similaridade"), num_pessoas=d.get("num_pessoas"), latencia_ms=d.get("latencia_ms"),
+                nome_local=d.get("nome") if pid is None and metodo == "face" else None,
+                motivo=str(d["motivo"])[:40] if d.get("motivo") else None, turma_id=_int(d.get("turma_id")), uid=uid,
+                feriados_ok=None if fok is None else bool(fok))
         except Exception:
             log.exception("evento inválido: %r", msg.payload[:200])
 
-    def _rfid(self, _c, _ud, msg):
+    def _feriados(self, _c, _ud, msg):
+        """O S3 consultou a API de feriados (requisito: o ESP32 consome o serviço web); a central guarda o cache."""
+        if not msg.payload:
+            return
         try:
             d = json.loads(msg.payload)
-            uid = str(d["uid"]).upper()
-            t0 = time.time()
-            dono = self.banco.dono_da_tag(uid)
-            resultado = "liberado" if dono else "negado"
-            self.c.publish("porteiro/rfid/decisao", json.dumps(
-                {"uid": uid, "resultado": resultado, "pessoa_id": dono["id"] if dono else None}), qos=1)
-            if dono:
-                self.c.publish("porteiro/porta/comando", "ABRIR", qos=1)
-            self.banco.registrar_evento("rfid", resultado, ts=d.get("ts"), no_id=d.get("no", "gateway"),
-                                        pessoa_id=dono["id"] if dono else None,
-                                        latencia_ms=(time.time() - t0) * 1000)
+            ano, ok = int(d["ano"]), bool(d.get("ok"))
+            consultado = float(d.get("consultado_em") or time.time())
+            lista = [f for f in d.get("feriados") or [] if isinstance(f, dict) and len(str(f.get("date", ""))) == 10]
+            if ok:
+                self.banco.guardar_feriados(ano, d.get("url"), consultado, lista)
+            self.banco.gravar_contexto("feriados_status", {"ano": ano, "url": d.get("url"), "ok": ok,
+                                                           "consultado_em": consultado, "quantidade": len(lista),
+                                                           "recebido_em": time.time()})
+            log.info("feriados %d do S3: ok=%s, %d datas, %s", ano, ok, len(lista), d.get("url"))
         except Exception:
-            log.exception("leitura RFID inválida: %r", msg.payload[:200])
+            log.exception("feriados inválidos: %r", msg.payload[:200])
+
+    def _sensor(self, _c, _ud, msg):
+        try:
+            d = json.loads(msg.payload)
+            dist = _int(d.get("distancia_cm"))
+            if dist is not None and (dist >= SEM_LEITURA or dist < 0):
+                dist = None
+            pres = d.get("presenca")
+            self.banco.registrar_leitura(_ts(d.get("ts")), dist,
+                                         None if pres is None else int(bool(pres)), _int(d.get("aproximacoes")),
+                                         _int(d.get("passagens")), _int(d.get("modo")))
+        except Exception:
+            log.exception("leitura do sensor inválida: %r", msg.payload[:200])
 
     def _status(self, _c, _ud, msg):
         no = msg.topic.split("/")[1]
-        if no == "servidor":
+        if no in ("servidor", "contexto"):
             return
         try:
             d = json.loads(msg.payload) if msg.payload else {"online": False}

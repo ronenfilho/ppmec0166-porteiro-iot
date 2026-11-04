@@ -12,6 +12,7 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "contexto.hpp"
 #include "lora_porta.hpp"
 #include "mbedtls/base64.h"
 #include "mqtt_client.h"
@@ -36,8 +37,7 @@ constexpr const char *PREFIXO_MODELO = "mfn_s8_v1/"; // mesmo modelo de embeddin
 constexpr int SINC_INTERVALO_EVENTO_S = 10;
 constexpr int64_t QUIETO_US = 5 * 1000000;            // sem retidos por 5 s = rajada inicial terminou
 const std::string ARQ_MAPA = std::string(CONFIG_SPIFLASH_MOUNT_POINT) + "/sinc.map";
-const std::string ARQ_TAGS = std::string(CONFIG_SPIFLASH_MOUNT_POINT) + "/rfid.lst";
-constexpr int ID_TAGS = -2; // mensagem da fila com a lista de tags (gravada pela tarefa sinc, que tem pilha interna)
+const std::string ARQ_TAGS_ANTIGO = std::string(CONFIG_SPIFLASH_MOUNT_POINT) + "/rfid.lst"; // lista da v1, removida
 
 struct Entrada {
     int local;
@@ -63,7 +63,6 @@ std::map<int, int64_t> s_ultimo_evento; // id local (ou -1, desconhecido) -> ins
 
 // fragmentos de uma mensagem grande (o esp-mqtt entrega em pedaços do tamanho do buffer)
 std::string s_frag_topico, s_frag_dados;
-std::set<std::string> s_tags; // UIDs autorizados (último retido porteiro/rfid/autorizadas)
 
 struct Trava {
     Trava() { xSemaphoreTake(s_mutex, portMAX_DELAY); }
@@ -81,53 +80,6 @@ void salvar_mapa()
         fprintf(f, "%d %d %lu\n", srv, e.local, (unsigned long)e.crc);
     }
     fclose(f);
-}
-
-void carregar_tags()
-{
-    FILE *f = fopen(ARQ_TAGS.c_str(), "r");
-    if (!f) {
-        return;
-    }
-    char uid[32];
-    while (fscanf(f, "%31s", uid) == 1) {
-        s_tags.insert(uid);
-    }
-    fclose(f);
-    ESP_LOGI(TAG, "tags RFID autorizadas (cache local): %d", (int)s_tags.size());
-}
-
-void aplicar_tags(const char *payload, int len)
-{
-    cJSON *j = cJSON_ParseWithLength(payload, len);
-    if (!cJSON_IsArray(j)) {
-        cJSON_Delete(j);
-        return;
-    }
-    std::set<std::string> novas;
-    cJSON *it;
-    cJSON_ArrayForEach(it, j)
-    {
-        if (cJSON_IsString(it) && strlen(it->valuestring) < 32) {
-            novas.insert(it->valuestring);
-        }
-    }
-    cJSON_Delete(j);
-    {
-        Trava t;
-        if (novas == s_tags) {
-            return;
-        }
-        s_tags = novas;
-    }
-    FILE *f = fopen(ARQ_TAGS.c_str(), "w");
-    if (f) {
-        for (const auto &u : novas) {
-            fprintf(f, "%s\n", u.c_str());
-        }
-        fclose(f);
-    }
-    ESP_LOGI(TAG, "tags RFID autorizadas atualizadas: %d", (int)novas.size());
 }
 
 void carregar_mapa()
@@ -307,10 +259,7 @@ void tarefa(void *)
     Mensagem m;
     while (true) {
         if (xQueueReceive(s_fila, &m, pdMS_TO_TICKS(1000)) == pdTRUE) {
-            if (m.id_servidor == ID_TAGS) {
-                aplicar_tags(m.payload ? m.payload : "[]", m.payload ? m.len : 2);
-                heap_caps_free(m.payload);
-            } else if (m.payload) {
+            if (m.payload) {
                 aplicar_cadastro(m.id_servidor, m.payload, m.len);
                 heap_caps_free(m.payload);
             } else {
@@ -328,27 +277,8 @@ void tarefa(void *)
 
 void receber(const std::string &topico, const char *dados, int len, bool retido)
 {
-    if (topico == "porteiro/rfid/decisao") {
-        cJSON *j = cJSON_ParseWithLength(dados, len);
-        cJSON *uid = cJSON_GetObjectItem(j, "uid"), *res = cJSON_GetObjectItem(j, "resultado");
-        if (cJSON_IsString(uid) && cJSON_IsString(res)) {
-            lora_rfid_decisao(uid->valuestring, strcmp(res->valuestring, "liberado") == 0);
-        }
-        cJSON_Delete(j);
-        return;
-    }
-    if (topico == "porteiro/rfid/autorizadas") {
-        Mensagem m = {ID_TAGS, nullptr, len, retido};
-        if (len > 0) {
-            m.payload = (char *)heap_caps_malloc(len, MALLOC_CAP_SPIRAM);
-            if (!m.payload) {
-                return;
-            }
-            memcpy(m.payload, dados, len);
-        }
-        if (xQueueSend(s_fila, &m, pdMS_TO_TICKS(1000)) != pdTRUE) {
-            heap_caps_free(m.payload);
-        }
+    if (topico == "porteiro/politica" || topico == "porteiro/contexto/config") {
+        contexto_receber(topico, dados, len);
         return;
     }
     if (topico == "porteiro/porta/comando") {
@@ -397,9 +327,10 @@ void ao_evento(void *, esp_event_base_t, int32_t id, void *dados)
         s_reconciliar = true;
         esp_mqtt_client_subscribe(s_cli, "porteiro/cadastros/+", 1);
         esp_mqtt_client_subscribe(s_cli, "porteiro/porta/comando", 1);
-        esp_mqtt_client_subscribe(s_cli, "porteiro/rfid/decisao", 1);
-        esp_mqtt_client_subscribe(s_cli, "porteiro/rfid/autorizadas", 1);
+        esp_mqtt_client_subscribe(s_cli, "porteiro/politica", 1);
+        esp_mqtt_client_subscribe(s_cli, "porteiro/contexto/config", 1);
         publicar_status(true);
+        contexto_mqtt_conectou();
         ESP_LOGI(TAG, "conectado ao broker");
         break;
     }
@@ -418,6 +349,11 @@ void ao_evento(void *, esp_event_base_t, int32_t id, void *dados)
             receber(s_frag_topico, s_frag_dados.data(), s_frag_dados.size(), e->retain);
             s_frag_dados.clear();
             s_frag_dados.shrink_to_fit();
+        }
+        break;
+    case MQTT_EVENT_SUBSCRIBED:
+        if (e->data_len > 0 && (uint8_t)e->data[0] == 0x80) {
+            ESP_LOGW(TAG, "assinatura msg_id=%d recusada pelo broker (ACL?)", e->msg_id);
         }
         break;
     case MQTT_EVENT_ERROR:
@@ -440,7 +376,7 @@ void sinc_start()
     s_mutex = xSemaphoreCreateMutex();
     s_fila = xQueueCreate(64, sizeof(Mensagem));
     carregar_mapa();
-    carregar_tags();
+    remove(ARQ_TAGS_ANTIGO.c_str()); // o RFID agora é decidido pela política (porteiro/politica)
     // pilha na RAM interna: a tarefa grava na flash (galeria e sinc.map), e com o cache desligado durante a escrita
     // uma pilha na PSRAM fica inacessível
     xTaskCreatePinnedToCore(tarefa, "sinc", 6144, nullptr, 4, nullptr, 0);
@@ -457,7 +393,9 @@ void sinc_start()
     cfg.session.last_will.qos = 1;
     cfg.session.last_will.retain = 1;
     cfg.session.keepalive = 30;
-    cfg.buffer.size = 4096; // um cadastro tem ~2,8 KB (512 floats em base64)
+    // um cadastro tem ~2,8 KB (512 floats em base64); a política (até 16 KB) chega em fragmentos, remontados em
+    // ao_evento (s_frag_dados)
+    cfg.buffer.size = 4096;
     cfg.task.stack_size = 8192;
     s_cli = esp_mqtt_client_init(&cfg);
     esp_mqtt_client_register_event(s_cli, MQTT_EVENT_ANY, ao_evento, nullptr);
@@ -517,13 +455,61 @@ void sinc_publicar_cadastro_local(int id_local, const std::string &nome, const f
     heap_caps_free(b_foto);
 }
 
-void sinc_publicar_consulta(const ConsultaResultado &r)
+void sinc_publicar_evento(const char *metodo, const Acesso &a, const std::string &uid, const std::string &nome,
+                          const RostoResultado *rosto, const ConsultaResultado *r)
+{
+    if (!s_cli) {
+        return;
+    }
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddStringToObject(j, "metodo", metodo);
+    cJSON_AddStringToObject(j, "no", NO);
+    if (a.ts) {
+        cJSON_AddNumberToObject(j, "ts", (double)a.ts);
+    } else {
+        cJSON_AddNullToObject(j, "ts");
+    }
+    if (a.pessoa_id > 0) {
+        cJSON_AddNumberToObject(j, "pessoa_id", a.pessoa_id);
+    } else {
+        cJSON_AddNullToObject(j, "pessoa_id");
+    }
+    if (!nome.empty()) {
+        cJSON_AddStringToObject(j, "nome", nome.c_str()); // informativo (cadastro só local não tem pessoa_id)
+    }
+    cJSON_AddStringToObject(j, "resultado", a.d.liberado ? "liberado" : "negado");
+    cJSON_AddStringToObject(j, "motivo", a.d.motivo);
+    if (a.d.turma_id >= 0) {
+        cJSON_AddNumberToObject(j, "turma_id", a.d.turma_id);
+    } else {
+        cJSON_AddNullToObject(j, "turma_id");
+    }
+    if (!uid.empty()) {
+        cJSON_AddStringToObject(j, "uid", uid.c_str());
+    } else {
+        cJSON_AddNullToObject(j, "uid");
+    }
+    cJSON_AddBoolToObject(j, "feriados_ok", a.feriados_ok);
+    cJSON_AddNumberToObject(j, "modo", contexto_modo());
+    if (rosto && r) {
+        cJSON_AddNumberToObject(j, "similaridade", rosto->similaridade);
+        cJSON_AddNumberToObject(j, "num_pessoas", r->pessoas.size());
+        cJSON_AddNumberToObject(j, "latencia_ms", r->tempos.total_ms);
+    }
+    char *txt = cJSON_PrintUnformatted(j);
+    enviar("porteiro/eventos", txt, false);
+    free(txt);
+    cJSON_Delete(j);
+}
+
+void sinc_publicar_consulta(const ConsultaResultado &r, const std::vector<Acesso> &acessos)
 {
     if (!s_conectado) {
         return;
     }
     int64_t agora = esp_timer_get_time();
-    for (const auto &f : r.rostos) {
+    for (size_t i = 0; i < r.rostos.size() && i < acessos.size(); i++) {
+        const auto &f = r.rostos[i];
         int chave = f.reconhecido ? f.id : -1;
         {
             Trava t;
@@ -533,26 +519,7 @@ void sinc_publicar_consulta(const ConsultaResultado &r)
             }
             s_ultimo_evento[chave] = agora;
         }
-        cJSON *j = cJSON_CreateObject();
-        cJSON_AddStringToObject(j, "metodo", "face");
-        cJSON_AddStringToObject(j, "no", NO);
-        int srv = f.reconhecido ? sinc_id_servidor(f.id) : -1;
-        if (srv > 0) {
-            cJSON_AddNumberToObject(j, "pessoa_id", srv);
-        } else {
-            cJSON_AddNullToObject(j, "pessoa_id");
-        }
-        if (f.reconhecido) {
-            cJSON_AddStringToObject(j, "nome", f.nome.c_str()); // informativo (cadastro só local não tem pessoa_id)
-        }
-        cJSON_AddStringToObject(j, "resultado", f.reconhecido ? "liberado" : "negado");
-        cJSON_AddNumberToObject(j, "similaridade", f.similaridade);
-        cJSON_AddNumberToObject(j, "num_pessoas", r.pessoas.size());
-        cJSON_AddNumberToObject(j, "latencia_ms", r.tempos.total_ms);
-        char *txt = cJSON_PrintUnformatted(j);
-        enviar("porteiro/eventos", txt, false);
-        free(txt);
-        cJSON_Delete(j);
+        sinc_publicar_evento("face", acessos[i], "", f.reconhecido ? f.nome : "", &f, &r);
     }
 }
 
@@ -563,18 +530,16 @@ void sinc_publicar_porta(const char *json)
     }
 }
 
-void sinc_publicar_rfid(const std::string &uid)
+void sinc_publicar_sensor(const char *json)
 {
-    char txt[96];
-    snprintf(txt, sizeof(txt), "{\"uid\":\"%s\",\"no\":\"porta\"}", uid.c_str());
-    enviar("porteiro/rfid/leitura", txt, false);
+    if (s_conectado) {
+        enviar("porteiro/porta/sensor", json, false);
+    }
 }
 
-bool sinc_tag_autorizada(const std::string &uid)
+void sinc_publicar_retido(const char *topico, const char *txt)
 {
-    if (!s_mutex) {
-        return false;
+    if (s_conectado) {
+        enviar(topico, txt, true);
     }
-    Trava t;
-    return s_tags.count(uid) > 0;
 }

@@ -7,3 +7,5 @@ CONFIG_LWIP_MAX_SOCKETS=16
 # mDNS (porteiro.local) com pilha e memória na PSRAM: a RAM interna fica para Wi-Fi, HTTP e HTTPS
 CONFIG_MDNS_TASK_CREATE_FROM_SPIRAM=y
 CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y
+# Relogio (sala de aula): SNTP com pool.ntp.org e a.ntp.br
+CONFIG_LWIP_SNTP_MAX_SERVERS=2

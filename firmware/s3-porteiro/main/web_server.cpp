@@ -7,6 +7,7 @@
 #include "esp_https_server.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "contexto.hpp"
 #include "porteiro.hpp"
 #include "sinc_mqtt.hpp"
 #include "lora_porta.hpp"
@@ -14,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 static const char *TAG = "web";
 
@@ -178,23 +180,60 @@ esp_err_t post_consulta(httpd_req_t *req)
         cJSON_AddItemToArray(pessoas, caixa_json(p));
     }
     int reconhecidos = 0;
-    std::string liberado; // primeiro reconhecido: a porta abre direto pelo rádio, sem depender do servidor
+    // Regra da sala (docs/sala-de-aula.md) para cada rosto, pelo id global do servidor. Cadastro só local (sem id
+    // global) ou rosto não reconhecido = "desconhecido". O primeiro liberado abre a porta direto pelo rádio.
+    std::vector<Acesso> acessos;
+    const RostoResultado *liberado = nullptr;
+    const Acesso *decisivo = nullptr; // decisão mostrada ao aluno: a do liberado ou a do primeiro reconhecido
     cJSON *rostos = cJSON_AddArrayToObject(j, "rostos");
+    acessos.reserve(r.rostos.size());
     for (const auto &f : r.rostos) {
+        acessos.push_back(contexto_decidir(f.reconhecido ? sinc_id_servidor(f.id) : -1));
+    }
+    for (size_t i = 0; i < r.rostos.size(); i++) {
+        const auto &f = r.rostos[i];
+        const Acesso &a = acessos[i];
         cJSON *rj = caixa_json(f.caixa);
         cJSON_AddNumberToObject(rj, "id", f.id);
         cJSON_AddNumberToObject(rj, "similaridade", f.similaridade);
         cJSON_AddBoolToObject(rj, "reconhecido", f.reconhecido);
         if (f.reconhecido) {
             cJSON_AddStringToObject(rj, "nome", f.nome.c_str());
-            if (!reconhecidos++) {
-                liberado = f.nome;
+            reconhecidos++;
+            if (a.d.liberado && !liberado) {
+                liberado = &f;
+                decisivo = &a;
+            } else if (!decisivo) {
+                decisivo = &a;
             }
         } else {
             cJSON_AddNullToObject(rj, "nome");
         }
+        cJSON *aj = cJSON_AddObjectToObject(rj, "acesso");
+        cJSON_AddBoolToObject(aj, "liberado", a.d.liberado);
+        cJSON_AddStringToObject(aj, "motivo", a.d.motivo);
+        if (a.d.turma_id >= 0) {
+            cJSON_AddNumberToObject(aj, "turma_id", a.d.turma_id);
+            cJSON_AddStringToObject(aj, "turma", a.d.turma_codigo.c_str());
+        }
         cJSON_AddItemToArray(rostos, rj);
     }
+    if (!decisivo && !acessos.empty()) {
+        decisivo = &acessos[0];
+    }
+    cJSON *acj = cJSON_AddObjectToObject(j, "acesso");
+    cJSON_AddBoolToObject(acj, "liberado", liberado != nullptr);
+    if (decisivo) {
+        cJSON_AddStringToObject(acj, "motivo", decisivo->d.motivo);
+        if (decisivo->d.turma_id >= 0) {
+            cJSON_AddNumberToObject(acj, "turma_id", decisivo->d.turma_id);
+            cJSON_AddStringToObject(acj, "turma", decisivo->d.turma_codigo.c_str());
+        }
+        cJSON_AddBoolToObject(acj, "feriados_ok", decisivo->feriados_ok);
+    } else {
+        cJSON_AddNullToObject(acj, "motivo");
+    }
+    cJSON_AddNumberToObject(acj, "modo", contexto_modo());
     cJSON_AddNumberToObject(j, "num_rostos", r.rostos.size());
     cJSON_AddNumberToObject(j, "num_reconhecidos", reconhecidos);
     cJSON *t = cJSON_AddObjectToObject(j, "tempos_ms");
@@ -208,10 +247,10 @@ esp_err_t post_consulta(httpd_req_t *req)
     cJSON_AddNumberToObject(j, "bytes_jpeg", len);
     add_memoria(j);
 
-    if (reconhecidos) {
-        lora_abrir(LoraMotivo::Face, liberado);
+    if (liberado) {
+        lora_abrir(LoraMotivo::Face, liberado->nome);
     }
-    sinc_publicar_consulta(r);
+    sinc_publicar_consulta(r, acessos);
     ESP_LOGI(TAG, "consulta %dx%d %u B: %d pessoas, %d rostos (%d reconhecidos) em %.0f ms", r.largura, r.altura,
              (unsigned)len, (int)r.pessoas.size(), (int)r.rostos.size(), reconhecidos, r.tempos.total_ms);
     return enviar_json(req, j);
@@ -351,6 +390,7 @@ esp_err_t get_status(httpd_req_t *req)
     cJSON_AddNumberToObject(j, "limiar_padrao", porteiro::limiar_padrao());
     cJSON_AddNumberToObject(j, "max_upload_kb", CONFIG_PORTEIRO_MAX_UPLOAD_KB);
     add_memoria(j);
+    contexto_status(j); // relogio_ok, hora, modo, politica, feriados
     LoraEstado l = lora_estado();
     cJSON *lj = cJSON_AddObjectToObject(j, "lora");
     char v[12];
@@ -389,6 +429,18 @@ esp_err_t get_status(httpd_req_t *req)
     cJSON_AddNumberToObject(rj, "decididas_localmente", l.rfid_locais);
     cJSON_AddStringToObject(rj, "ultimo_uid", l.rfid_ultimo_uid.c_str());
     cJSON_AddStringToObject(rj, "ultima_decisao", l.rfid_ultima_decisao.c_str());
+    cJSON *sj = cJSON_AddObjectToObject(lj, "sensor");
+    cJSON_AddNumberToObject(sj, "recebidos", l.sensor_recebidos);
+    if (l.sensor_distancia_cm >= 0) {
+        cJSON_AddNumberToObject(sj, "distancia_cm", l.sensor_distancia_cm);
+    } else {
+        cJSON_AddNullToObject(sj, "distancia_cm");
+    }
+    cJSON_AddBoolToObject(sj, "presenca", l.sensor_presenca);
+    cJSON_AddNumberToObject(sj, "aproximacoes", l.sensor_aproximacoes);
+    cJSON_AddNumberToObject(sj, "passagens", l.sensor_passagens);
+    cJSON_AddNumberToObject(pj, "modo_aplicado", l.porta_modo);
+    cJSON_AddNumberToObject(pj, "modos_enviados", l.modos_enviados);
     return enviar_json(req, j);
 }
 

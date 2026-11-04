@@ -38,8 +38,11 @@ class PonteFalsa:
     def remover_cadastro(self, pid):
         self.pub.append(("remover", pid))
 
-    def publicar_autorizadas(self):
-        self.pub.append(("autorizadas",))
+    def publicar_politica(self, nova=True):
+        self.pub.append(("politica",))
+
+    def publicar_contexto(self):
+        self.pub.append(("contexto",))
 
     def abrir_porta(self):
         self.pub.append(("abrir",))
@@ -126,7 +129,7 @@ class ClienteFalso:
         self.pub.append((topico, payload, retain))
 
 
-def test_ponte_rfid_e_eventos(tmp_path):
+def test_ponte_eventos(tmp_path):
     banco = Banco(tmp_path / "b.sqlite3")
     pid = banco.criar_pessoa("Ana", "x.enc", "h", np.zeros(512, "<f4").tobytes(), "v")
     banco.associar_tag("04A1B2C3", pid)
@@ -134,11 +137,15 @@ def test_ponte_rfid_e_eventos(tmp_path):
     ponte.c = ClienteFalso()
     msg = lambda t, d, retain=False: SimpleNamespace(topic=t, payload=json.dumps(d).encode(), retain=retain)  # noqa: E731
 
-    ponte._rfid(None, None, msg("porteiro/rfid/leitura", {"uid": "04a1b2c3", "no": "gateway"}))
-    ponte._rfid(None, None, msg("porteiro/rfid/leitura", {"uid": "DEADBEEF", "no": "gateway"}))
-    dec = [json.loads(p) for t, p, _ in ponte.c.pub if t == "porteiro/rfid/decisao"]
-    assert [d["resultado"] for d in dec] == ["liberado", "negado"]
-    assert [t for t, *_ in ponte.c.pub].count("porteiro/porta/comando") == 1
+    # RFID decidido no S3: a central só registra, sem decisão nem ABRIR
+    ponte._evento(None, None, msg("porteiro/eventos", {"metodo": "rfid", "uid": "04a1b2c3", "resultado": "liberado",
+                                                       "motivo": "horario", "no": "porteiro-s3"}))
+    ponte._evento(None, None, msg("porteiro/eventos", {"metodo": "rfid", "uid": "DEADBEEF", "resultado": "negado",
+                                                       "motivo": "desconhecido"}))
+    assert not [t for t, *_ in ponte.c.pub if t.startswith("porteiro/rfid") or t == "porteiro/porta/comando"]
+    ev = banco.listar_eventos()
+    assert [(e["metodo"], e["resultado"], e["pessoa_id"], e["uid"]) for e in ev] == \
+        [("rfid", "negado", None, "DEADBEEF"), ("rfid", "liberado", pid, "04A1B2C3")]
 
     ponte._evento(None, None, msg("porteiro/eventos", {"metodo": "face", "pessoa_id": pid, "similaridade": 0.71,
                                                        "resultado": "liberado", "num_pessoas": 1}))
@@ -150,8 +157,8 @@ def test_ponte_rfid_e_eventos(tmp_path):
     assert banco.listar_eventos()[0]["nome"] == "Lidia (só no porteiro)"
     ponte._evento(None, None, msg("porteiro/eventos", {"metodo": "face", "pessoa_id": None, "resultado": "negado"}))
     assert banco.listar_eventos()[0]["nome"] is None
-    # rosto liberado: o S3 já abriu pelo rádio, o servidor não repete o comando
-    assert [t for t, *_ in ponte.c.pub].count("porteiro/porta/comando") == 1
+    # rosto liberado: o S3 já abriu pelo rádio, o servidor não manda comando
+    assert [t for t, *_ in ponte.c.pub].count("porteiro/porta/comando") == 0
 
     ponte._status(None, None, msg("porteiro/porta/status", {"online": True, "aberta": False, "rssi_no": -33}))
     assert {n["id"]: n["tipo"] for n in banco.listar_nos()}["porta"] == "porta-lora"

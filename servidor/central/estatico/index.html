@@ -86,7 +86,7 @@
   .topo h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
   .topo p { margin: 4px 0 0; color: var(--text-2); }
   .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
-  .conteudo { padding: 0 32px 48px; max-width: 1240px; display: grid; gap: 24px; }
+  .conteudo { padding: 0 32px 48px; max-width: 1240px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 
   /* ---------- controles ---------- */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 13px;
@@ -310,6 +310,54 @@
     .numeros div + div { border-left: 0; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+  /* ---------- sala de aula (nov/2026) ---------- */
+  input[type=password], input[type=email], input[type=number], input[type=date], input[type=time], input[type=url], textarea {
+    height: 34px; width: 100%; padding: 0 11px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--text); font: inherit; transition: border-color .15s, box-shadow .15s; }
+  textarea { height: auto; min-height: 64px; padding: 8px 11px; resize: vertical; }
+  input[type=password]:focus, input[type=email]:focus, input[type=number]:focus, input[type=date]:focus,
+  input[type=time]:focus, input[type=url]:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .regra { padding: 16px 18px; display: grid; gap: 8px; }
+  .regra h2 { margin: 0; font-size: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .regra p { margin: 0; color: var(--text); max-width: 78ch; }
+  .regra ul { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13px; display: grid; gap: 2px; max-width: 86ch; }
+  .sala-estado { display: flex; align-items: center; gap: 14px; padding: 16px 18px; flex-wrap: wrap; }
+  .sala-estado .grande { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .sala-estado .porque { color: var(--text-2); }
+  .sala-estado .ponto { width: 12px; height: 12px; }
+  .sala-turmas { border-top: 1px solid var(--border); }
+  .sala-turmas li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 18px; flex-wrap: wrap; }
+  .sala-turmas li + li { border-top: 1px solid var(--border); }
+  .sala-turmas ul { list-style: none; margin: 0; padding: 0; }
+  .sala-turmas small, .sub { color: var(--text-3); font-size: 12.5px; }
+  .rodape-bloco { border-top: 1px solid var(--border); padding: 10px 18px; color: var(--text-2); font-size: 12.5px; display: flex; gap: 16px; flex-wrap: wrap; }
+  .bloco > header .sub { font-weight: 400; }
+  .bloco > .ajuda-bloco { padding: 10px 16px; color: var(--text-2); font-size: 13px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+  .bloco > .corpo-bloco { padding: 14px 16px; display: grid; gap: 12px; }
+  .passos { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--text); font-size: 13px; }
+  .passos li::marker { color: var(--text-3); font-weight: 600; }
+  .hor-linha { display: grid; grid-template-columns: 1.2fr 1fr 1fr auto; gap: 8px; align-items: center; }
+  .linha2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .linha3 { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 9px; border: 1px solid var(--border); border-radius: 999px;
+          background: var(--surface-2); font-size: 12.5px; }
+  .chip .btn { height: 24px; border-radius: 999px; }
+  .rel-num { display: flex; flex-wrap: wrap; margin: 0; border-bottom: 1px solid var(--border); }
+  .rel-num div { padding: 10px 18px 10px 16px; display: grid; }
+  .rel-num div + div { border-left: 1px solid var(--border); }
+  .rel-num dt { color: var(--text-2); font-size: 12.5px; } .rel-num dd { margin: 0; font-size: 18px; font-weight: 600; }
+  .rel-lista { padding: 10px 16px; display: grid; gap: 6px; font-size: 13px; }
+  .rel-lista h3 { margin: 4px 0 0; font-size: 12.5px; font-weight: 500; color: var(--text-3); }
+  .rel-lista p { margin: 0; color: var(--text-2); }
+  .pilha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; min-width: 0; }
+  a.btn { text-decoration: none; }
+  .linha-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .linha-form input { flex: 1; min-width: 140px; }
+  .url { font: 12.5px/1.5 "Geist Mono", ui-monospace, monospace; word-break: break-all; color: var(--text-2); }
+  td.quebra { white-space: normal; min-width: 180px; }
+  @media (max-width: 860px) { .linha2, .linha3 { grid-template-columns: minmax(0, 1fr); } .hor-linha { grid-template-columns: 1fr 1fr 1fr auto; } }
 </style>
 </head>
 <body>
@@ -336,23 +384,35 @@
   <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M4.9 19.1a10 10 0 0 1 0-14.2"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
   <symbol id="i-trocar" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.8 9.8 0 0 1 6.7 2.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.8 9.8 0 0 1-6.7-2.7L3 16"/><path d="M8 16H3v5"/></symbol>
   <symbol id="i-servidor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></symbol>
+  <symbol id="i-livro" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-prof" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></symbol>
+  <symbol id="i-editar" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-voltar" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-sair" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></symbol>
 </svg>
 
 <div class="app">
   <aside class="side" aria-label="Navegação">
     <div class="marca">
       <span class="sinal"><svg class="i"><use href="#i-rosto"/></svg></span>
-      <div><b>Porteiro IoT</b><small>Central</small></div>
+      <div><b>Porteiro IoT</b><small id="marca-sub">Sala de aula</small></div>
     </div>
     <nav class="nav">
       <a href="#/" data-rota="geral"><svg class="i"><use href="#i-geral"/></svg>Visão geral</a>
-      <a href="#/pessoas" data-rota="pessoas"><svg class="i"><use href="#i-pessoas"/></svg>Pessoas<span class="cont num" id="nav-pessoas"></span></a>
+      <a href="#/turmas" data-rota="turmas"><svg class="i"><use href="#i-livro"/></svg><span id="nav-turmas-rot">Minhas turmas</span><span class="cont num" id="nav-turmas"></span></a>
+      <a href="#/feriados" data-rota="feriados"><svg class="i"><use href="#i-cal"/></svg>Feriados e exceções</a>
       <a href="#/acessos" data-rota="acessos"><svg class="i"><use href="#i-acessos"/></svg>Acessos</a>
-      <a href="#/dispositivos" data-rota="dispositivos"><svg class="i"><use href="#i-disp"/></svg>Dispositivos</a>
+      <a href="#/professores" data-rota="professores" data-so-admin><svg class="i"><use href="#i-prof"/></svg>Professores</a>
+      <a href="#/pessoas" data-rota="pessoas" data-so-admin><svg class="i"><use href="#i-pessoas"/></svg>Pessoas<span class="cont num" id="nav-pessoas"></span></a>
+      <a href="#/dispositivos" data-rota="dispositivos" data-so-admin><svg class="i"><use href="#i-disp"/></svg>Dispositivos</a>
     </nav>
     <div class="rodape">
       <div class="broker" role="status"><span class="ponto" id="broker-ponto"></span><span id="broker-txt">Verificando o broker…</span></div>
-      <a id="link-grafana" href="#" target="_blank" rel="noopener"><svg class="i"><use href="#i-acessos"/></svg><span class="rot-long">Análises no Grafana</span><svg class="i ext"><use href="#i-ext"/></svg></a>
+      <div class="broker" id="quem"></div>
+      <a id="link-grafana" href="#" target="_blank" rel="noopener" data-so-admin><svg class="i"><use href="#i-acessos"/></svg><span class="rot-long">Análises no Grafana</span><svg class="i ext"><use href="#i-ext"/></svg></a>
+      <button type="button" id="minha-senha" data-so-prof><svg class="i"><use href="#i-editar"/></svg><span class="rot-long">Trocar minha senha</span></button>
       <button type="button" id="tema" aria-label="Alternar tema claro e escuro"><svg class="i"><use href="#i-lua"/></svg><span class="rot-long">Tema escuro</span></button>
     </div>
   </aside>
@@ -360,40 +420,94 @@
   <main>
     <div class="topo">
       <div><h1 id="titulo">Visão geral</h1><p id="subtitulo"></p></div>
-      <div class="acoes">
-        <button class="btn" type="button" id="abrir-porta"><svg class="i"><use href="#i-porta"/></svg>Abrir porta</button>
-        <button class="btn primario" type="button" id="novo"><svg class="i"><use href="#i-mais"/></svg>Cadastrar pessoa</button>
+      <div class="acoes" id="acoes-topo">
+        <button class="btn" type="button" id="abrir-porta" data-so-admin><svg class="i"><use href="#i-porta"/></svg>Abrir porta</button>
+        <button class="btn primario" type="button" id="novo" data-so-admin><svg class="i"><use href="#i-mais"/></svg>Cadastrar pessoa</button>
       </div>
     </div>
 
     <!-- visão geral -->
     <section class="conteudo" data-tela="geral">
-      <div class="bloco faixa" id="faixa"></div>
-      <div class="bloco"><dl class="numeros" id="numeros"></dl></div>
+      <div class="bloco regra" id="regra"></div>
+      <div class="bloco" id="sala"></div>
+      <div class="bloco faixa" id="faixa" data-so-admin></div>
+      <div class="bloco" data-so-admin><dl class="numeros" id="numeros"></dl></div>
       <div class="duas">
         <div class="bloco">
           <header><h2>Últimos acessos</h2><a href="#/acessos">Ver todos</a></header>
-          <div class="tabela"><table><thead><tr><th>Quando</th><th>Pessoa</th><th>Método</th><th>Resultado</th><th class="dir">Similaridade</th></tr></thead>
+          <div class="tabela"><table><thead><tr><th>Quando</th><th>Pessoa</th><th>Método</th><th>Resultado</th><th>Motivo</th></tr></thead>
             <tbody id="ultimos"></tbody></table></div>
         </div>
-        <div class="bloco">
-          <header><h2>Porta e rádio</h2><a href="#/dispositivos">Detalhes</a></header>
-          <dl class="kv" id="resumo-porta"></dl>
+        <div class="pilha">
+          <div class="bloco" data-so-admin>
+            <header><h2>Porta e rádio</h2><a href="#/dispositivos">Detalhes</a></header>
+            <dl class="kv" id="resumo-porta"></dl>
+          </div>
+          <div class="bloco">
+            <header><h2>Próximos feriados</h2><a href="#/feriados">Ver todos</a></header>
+            <dl class="kv" id="resumo-feriados"></dl>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- pessoas -->
-    <section class="conteudo" data-tela="pessoas" hidden>
+    <!-- turmas -->
+    <section class="conteudo" data-tela="turmas" hidden>
       <div class="ferramentas">
-        <div class="esq">
-          <label class="busca"><span class="sr">Buscar pessoa</span><svg class="i"><use href="#i-busca"/></svg>
-            <input type="search" id="busca-pessoas" placeholder="Buscar por nome, id ou tag" autocomplete="off"></label>
-        </div>
+        <div class="esq"><span class="sub" id="turmas-sub"></span></div>
+        <button class="btn primario" type="button" onclick="painelTurma()"><svg class="i"><use href="#i-mais"/></svg>Nova turma</button>
       </div>
       <div class="bloco">
-        <div class="tabela"><table><thead><tr><th>Pessoa</th><th>Tags RFID</th><th>Último acesso</th><th>Cadastro</th><th class="dir"><span class="sr">Ações</span></th></tr></thead>
-          <tbody id="pessoas"></tbody></table></div>
+        <div class="tabela"><table><thead><tr><th>Turma</th><th data-so-admin>Professor</th><th>Horários</th><th>Alunos</th><th>Agora</th><th class="dir"><span class="sr">Ações</span></th></tr></thead>
+          <tbody id="turmas"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- uma turma -->
+    <section class="conteudo" data-tela="turma" hidden>
+      <div class="ferramentas">
+        <div class="esq"><a class="btn leve" href="#/turmas"><svg class="i"><use href="#i-voltar"/></svg><span id="voltar-rot">Minhas turmas</span></a></div>
+        <div class="acoes">
+          <button class="btn primario" type="button" onclick="painelSigaa()"><svg class="i"><use href="#i-upload"/></svg>Carregar alunos do SIGAA</button>
+          <button class="btn" type="button" onclick="painelHorarios()"><svg class="i"><use href="#i-cal"/></svg>Horários</button>
+          <button class="btn" type="button" onclick="painelExcecao({ turma_id: estado.turma?.id })"><svg class="i"><use href="#i-mais"/></svg>Exceção</button>
+          <button class="btn leve" type="button" onclick="painelTurma(estado.turma)"><svg class="i"><use href="#i-editar"/></svg>Editar</button>
+          <button class="btn leve" type="button" onclick="pedirExclusaoTurma()"><svg class="i"><use href="#i-lixo"/></svg>Excluir</button>
+        </div>
+      </div>
+      <div id="relatorio"></div>
+      <div class="duas">
+        <div class="bloco">
+          <header><h2>Alunos <span class="sub" id="alunos-sub"></span></h2></header>
+          <div class="ajuda-bloco">Só entram os alunos com cadastro de rosto. O cadastro é feito pela coordenação, com a matrícula do SIGAA; a tag RFID é opcional e também é entregue pela coordenação.</div>
+          <div class="tabela"><table><thead><tr><th>Aluno</th><th>Rosto</th><th>Tag</th><th>E-mail</th><th class="dir"><span class="sr">Ações</span></th></tr></thead>
+            <tbody id="alunos"></tbody></table></div>
+        </div>
+        <div class="pilha">
+          <div class="bloco"><header><h2>Horários</h2><button class="btn peq leve" type="button" onclick="painelHorarios()">Editar</button></header><dl class="kv" id="turma-horarios"></dl></div>
+          <div class="bloco"><header><h2>Exceções</h2><button class="btn peq leve" type="button" onclick="painelExcecao({ turma_id: estado.turma?.id })">Nova</button></header>
+            <div class="tabela"><table><tbody id="turma-excecoes"></tbody></table></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- feriados e exceções -->
+    <section class="conteudo" data-tela="feriados" hidden>
+      <div class="bloco">
+        <header><div><h2>Próximos feriados</h2><div class="sub" id="feriados-origem"></div></div></header>
+        <div class="ajuda-bloco">Em feriado a sala fica bloqueada para os alunos. Se for dar aula (reposição), use <b>Liberar exceção</b> na turma.</div>
+        <div class="tabela"><table><thead><tr><th>Data</th><th>Feriado</th><th>Turmas com aula nesse dia</th></tr></thead>
+          <tbody id="feriados"></tbody></table></div>
+      </div>
+      <div class="bloco">
+        <header><h2>Exceções</h2><button class="btn peq primario" type="button" onclick="painelExcecao({})"><svg class="i"><use href="#i-mais"/></svg>Nova exceção</button></header>
+        <div class="ajuda-bloco"><b>Liberar</b>: a sala abre para os alunos da turma no intervalo, mesmo fora do horário ou num feriado. <b>Bloquear</b>: aula cancelada, a sala não abre para a turma.</div>
+        <div class="tabela"><table><thead><tr><th>Data</th><th>Turma</th><th>Horário</th><th>Tipo</th><th>Motivo</th><th>Criada por</th><th class="dir"><span class="sr">Ações</span></th></tr></thead>
+          <tbody id="excecoes"></tbody></table></div>
+      </div>
+      <div class="dispositivos" data-so-admin>
+        <div class="bloco" id="fonte-feriados"></div>
+        <div class="bloco" id="simulada"></div>
       </div>
     </section>
 
@@ -413,22 +527,53 @@
           </div>
         </div>
         <label class="busca"><span class="sr">Buscar acesso</span><svg class="i"><use href="#i-busca"/></svg>
-          <input type="search" id="busca-acessos" placeholder="Buscar por pessoa ou nó" autocomplete="off"></label>
+          <input type="search" id="busca-acessos" placeholder="Buscar por pessoa, turma, motivo ou nó" autocomplete="off"></label>
       </div>
       <div class="bloco">
-        <div class="tabela"><table><thead><tr><th>Quando</th><th>Pessoa</th><th>Método</th><th>Resultado</th><th class="dir">Similaridade</th><th class="dir">Latência</th><th>Nó</th></tr></thead>
+        <div class="tabela"><table><thead><tr><th>Quando</th><th>Pessoa</th><th>Método</th><th>Resultado</th><th>Motivo</th><th class="dir">Similaridade</th><th class="dir">Latência</th><th>Nó</th></tr></thead>
           <tbody id="acessos"></tbody></table></div>
       </div>
     </section>
 
-    <!-- dispositivos -->
+    <!-- professores (coordenação) -->
+    <section class="conteudo" data-tela="professores" hidden>
+      <div class="ferramentas">
+        <div class="esq"><span class="sub">Quem tem rosto ou tag vinculado entra na sala a qualquer hora (lista <span class="mono">livres</span> da política).</span></div>
+        <button class="btn primario" type="button" onclick="painelUsuario()"><svg class="i"><use href="#i-mais"/></svg>Novo professor</button>
+      </div>
+      <div class="bloco">
+        <div class="tabela"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Rosto/tag vinculado</th><th>Turmas</th><th>Situação</th><th class="dir"><span class="sr">Ações</span></th></tr></thead>
+          <tbody id="usuarios"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- pessoas (coordenação) -->
+    <section class="conteudo" data-tela="pessoas" hidden>
+      <div class="ferramentas">
+        <div class="esq">
+          <label class="busca"><span class="sr">Buscar pessoa</span><svg class="i"><use href="#i-busca"/></svg>
+            <input type="search" id="busca-pessoas" placeholder="Buscar por nome, matrícula, id ou tag" autocomplete="off"></label>
+        </div>
+      </div>
+      <div class="bloco">
+        <div class="tabela"><table><thead><tr><th>Pessoa</th><th>Matrícula</th><th>Turmas</th><th>Tags RFID</th><th>Último acesso</th><th class="dir"><span class="sr">Ações</span></th></tr></thead>
+          <tbody id="pessoas"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- dispositivos (coordenação) -->
     <section class="conteudo" data-tela="dispositivos" hidden>
       <div class="dispositivos" id="dispositivos"></div>
+      <div class="bloco">
+        <header><div><h2>Sensor da porta (HC-SR04)</h2><div class="sub">Últimas leituras repassadas pelo porteiro em porteiro/porta/sensor</div></div></header>
+        <div class="tabela"><table><thead><tr><th>Quando</th><th class="dir">Distância</th><th>Presença</th><th class="dir">Aproximações</th><th class="dir">Passagens</th><th>Modo da sala</th></tr></thead>
+          <tbody id="sensor"></tbody></table></div>
+      </div>
     </section>
   </main>
 </div>
 
-<!-- cadastro -->
+<!-- cadastro de pessoa -->
 <dialog class="folha" id="folha" aria-labelledby="folha-titulo">
   <header><h2 id="folha-titulo" tabindex="-1" autofocus>Cadastrar pessoa</h2>
     <button class="btn leve icone" type="button" id="fechar" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
@@ -471,6 +616,12 @@
       </div>
 
       <div class="campo">
+        <label for="matricula">Matrícula <span class="ajuda">(alunos)</span></label>
+        <input type="text" id="matricula" class="mono" maxlength="20" autocomplete="off" placeholder="241000001" spellcheck="false">
+        <div class="ajuda">A mesma do SIGAA. É ela que liga o cadastro à lista de alunos da turma.</div>
+      </div>
+
+      <div class="campo">
         <label for="tag">Tag RFID <span class="ajuda">(opcional)</span></label>
         <input type="text" id="tag" class="mono" maxlength="20" autocomplete="off" placeholder="19C0FDA3" spellcheck="false">
         <div class="ajuda">UID em hexadecimal. O leitor da porta mostra o UID ao aproximar a tag.</div>
@@ -495,7 +646,21 @@
   </form>
 </dialog>
 
-<!-- confirmação de exclusão -->
+<!-- painel genérico (turma, horários, SIGAA, exceção, professor, pessoa) -->
+<dialog class="folha" id="painel" aria-labelledby="painel-titulo">
+  <header><h2 id="painel-titulo" tabindex="-1"></h2>
+    <button class="btn leve icone" type="button" onclick="fecharPainel()" aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
+  <form id="painel-form" novalidate>
+    <div class="corpo"><div id="painel-corpo" style="display:grid;gap:22px"></div>
+      <div class="alerta erro" id="painel-erro" role="alert" hidden><div class="lin"><svg class="i"><use href="#i-alerta"/></svg><span id="painel-erro-txt"></span></div></div></div>
+    <footer>
+      <button class="btn" type="button" onclick="fecharPainel()">Cancelar</button>
+      <button class="btn primario" type="submit" id="painel-ok">Salvar</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- confirmação -->
 <dialog class="confirma" id="confirma" aria-labelledby="confirma-titulo">
   <div class="corpo"><h2 id="confirma-titulo"></h2><p id="confirma-txt"></p></div>
   <footer><button class="btn" type="button" value="nao" id="confirma-nao">Cancelar</button>
@@ -510,6 +675,12 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const icone = (id, cls = "") => `<svg class="i ${cls}"><use href="#i-${id}"/></svg>`;
 const decimal = (v, casas) => v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
 const rtf = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
+const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const DIAS_LONGO = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const MOTIVOS = { livre: "Professor ou coordenação", horario: "No horário da aula", excecao: "Exceção (liberada)",
+  aula_cancelada: "Aula cancelada", feriado: "Feriado", fora_do_horario: "Fora do horário", sem_turma: "Não está em nenhuma turma",
+  desconhecido: "Não reconhecido", sem_relogio: "Porteiro sem relógio", sem_politica: "Porteiro sem política" };
+const MODOS = { 0: "Sala fechada", 1: "Aula em andamento", 2: "Sem política ou relógio" };
 
 function quando(ts) {
   if (!ts) return "—";
@@ -520,26 +691,40 @@ function quando(ts) {
   return new Date(ts * 1000).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
 }
 const dataHora = ts => ts ? new Date(ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+const dataHoraAno = ts => ts ? new Date(ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 const duracao = s => { if (s == null) return "—"; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min`; };
 const iniciais = n => String(n || "?").trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase();
+// datas AAAA-MM-DD no fuso de Brasília (UTC−3 fixo, como o porteiro)
+const diaBR = (desloc = 0) => new Date(Date.now() - 3 * 3600e3 + desloc * 86400e3).toISOString().slice(0, 10);
+const diaSemana = d => { const [a, m, x] = d.split("-").map(Number); return new Date(Date.UTC(a, m - 1, x)).getUTCDay(); };
+const fmtData = d => { if (!d) return "—"; const [a, m, x] = d.split("-"); return `${DIAS[diaSemana(d)]}, ${x}/${m}/${a}`; };
+const horariosTxt = hs => hs && hs.length ? hs.map(h => `${DIAS[h.dia]} ${h.inicio}–${h.fim}`).join(" · ") : "";
 
-const estado = { saude: null, pessoas: [], eventos: [], nos: [], vistos: new Set(), carregado: false,
+const estado = { eu: null, saude: null, pessoas: [], eventos: [], nos: [], turmas: [], turma: null, turmaId: null,
+                 sala: null, feriados: null, excecoes: [], contexto: null, usuarios: [], simulados: [], sensor: [],
+                 relatorio: null, vistos: new Set(), carregado: false,
                  filtroRes: "", filtroMet: "", buscaP: "", buscaA: "", editandoTag: null, destaque: null };
+const admin = () => estado.eu?.perfil === "admin";
 
 function aviso(texto, tipo) {
   const el = document.createElement("div");
   el.className = "aviso-t" + (tipo === "erro" ? " erro" : "");
   el.innerHTML = icone(tipo === "erro" ? "alerta" : "ok") + `<span>${esc(texto)}</span>`;
   $("#avisos").append(el);
-  setTimeout(() => el.remove(), 4500);
+  setTimeout(() => el.remove(), 5000);
 }
 
 async function api(url, opcoes) {
   const r = await fetch(url, opcoes);
   const dados = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(typeof dados.detail === "string" ? dados.detail : "falha na requisição"); e.status = r.status; e.dados = dados; throw e; }
+  if (!r.ok) {
+    const det = dados.detail;
+    const msg = typeof det === "string" ? det : Array.isArray(det) ? "dados inválidos no formulário" : det?.mensagem || "falha na requisição";
+    const e = new Error(msg); e.status = r.status; e.dados = dados; throw e;
+  }
   return dados;
 }
+const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /* ---------- tema ---------- */
 function aplicarTema(t) {
@@ -559,51 +744,145 @@ $("#tema").addEventListener("click", () => {
 
 /* ---------- rotas ---------- */
 const TELAS = {
-  geral: ["Visão geral", "Estado do porteiro, da porta e dos acessos de hoje."],
-  pessoas: ["Pessoas", "Cadastros do servidor. Cada um vai para o porteiro automaticamente."],
-  acessos: ["Acessos", "Tentativas por rosto e por tag, atualizadas a cada 5 segundos."],
-  dispositivos: ["Dispositivos", "O porteiro (ESP32-S3) e o nó da porta, ligados por rádio LoRa."],
+  geral: ["Visão geral", "Como a sala está agora e os últimos acessos."],
+  turmas: ["Minhas turmas", "Horários e alunos de cada turma. Toda mudança vai para o porteiro na hora."],
+  turma: ["Turma", ""],
+  feriados: ["Feriados e exceções", "Dias em que a sala fica bloqueada e as exceções que você criou."],
+  acessos: ["Acessos", "Tentativas por rosto e por tag, com o motivo da decisão do porteiro."],
+  professores: ["Professores", "Quem acessa este painel. Cada professor só vê as próprias turmas."],
+  pessoas: ["Pessoas", "Cadastros de rosto e tag. Cada um vai para o porteiro automaticamente."],
+  dispositivos: ["Dispositivos", "O porteiro (ESP32-S3), o nó da porta e o sensor de presença."],
 };
+const SO_ADMIN = new Set(["professores", "pessoas", "dispositivos"]);
 function rota() {
-  const nome = (location.hash.replace(/^#\/?/, "") || "geral");
+  const partes = location.hash.replace(/^#\/?/, "").split("/");
+  let nome = partes[0] || "geral";
   if (nome === "novo") { location.replace("#/pessoas"); setTimeout(abrirCadastro); return; } // atalho direto para o cadastro
-  const tela = TELAS[nome] ? nome : "geral";
+  if (nome === "turmas" && partes[1]) { nome = "turma"; const id = Number(partes[1]); if (id !== estado.turmaId) { estado.turmaId = id; estado.turma = null; carregarTurma(); } }
+  let tela = TELAS[nome] ? nome : "geral";
+  if (SO_ADMIN.has(tela) && estado.eu && !admin()) tela = "geral";
   document.querySelectorAll("[data-tela]").forEach(s => s.hidden = s.dataset.tela !== tela);
-  document.querySelectorAll(".nav a").forEach(a => a.dataset.rota === tela ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  $("#titulo").textContent = TELAS[tela][0];
-  $("#subtitulo").textContent = TELAS[tela][1];
-  document.title = `${TELAS[tela][0]} · Porteiro IoT`;
+  const ativa = tela === "turma" ? "turmas" : tela;
+  document.querySelectorAll(".nav a").forEach(a => a.dataset.rota === ativa ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  tituloTela(tela);
   desenhar();
+}
+function tituloTela(tela) {
+  let [t, s] = TELAS[tela];
+  if (tela === "turmas" && admin()) { t = "Turmas"; s = "Todas as turmas da sala. Toda mudança vai para o porteiro na hora."; }
+  if (tela === "turma" && estado.turma) { t = estado.turma.codigo; s = estado.turma.nome + (admin() ? ` · ${estado.turma.professor}` : ""); }
+  $("#titulo").textContent = t; $("#subtitulo").textContent = s;
+  document.title = `${t} · Porteiro IoT`;
 }
 addEventListener("hashchange", rota);
 $("#link-grafana").href = `${location.protocol}//${location.hostname}:8444/`;
 
-/* ---------- desenho ---------- */
+function aplicarPerfil() {
+  const a = admin();
+  document.querySelectorAll("[data-so-admin]").forEach(e => e.hidden = !a);
+  document.querySelectorAll("[data-so-prof]").forEach(e => e.hidden = !estado.eu || estado.eu.senha_do_env);
+  $("#nav-turmas-rot").textContent = a ? "Turmas" : "Minhas turmas";
+  $("#voltar-rot").textContent = a ? "Turmas" : "Minhas turmas";
+  $("#marca-sub").textContent = a ? "Coordenação" : "Professor";
+  $("#quem").innerHTML = estado.eu ? `${icone("prof")}<span>${esc(estado.eu.nome)}</span>` : "";
+}
+
+/* ---------- células ---------- */
 const no = id => estado.nos.find(n => n.id === id);
 const statusDe = n => { try { return n && n.status ? JSON.parse(n.status) : {}; } catch { return {}; } };
 
+function avatar(pid, nome, cls = "") {
+  const ini = esc(iniciais(nome));
+  if (!admin() || pid == null) return `<span class="avatar ${cls}">${ini}</span>`;
+  return `<img class="avatar ${cls}" src="api/pessoas/${pid}/foto" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar ${cls}',textContent:'${ini}'}))">`;
+}
 function pessoaCel(e) {
-  if (e.pessoa_id != null) {
-    return `<span class="pessoa"><img class="avatar" src="api/pessoas/${e.pessoa_id}/foto" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar',textContent:'${esc(iniciais(e.nome))}'}))"><span class="nome">${esc(e.nome)}</span></span>`;
-  }
+  if (e.pessoa_id != null) return `<span class="pessoa">${avatar(e.pessoa_id, e.nome)}<span class="nome">${esc(e.nome)}</span></span>`;
   if (e.nome_local) {
     return `<span class="pessoa"><span class="avatar">${esc(iniciais(e.nome_local))}</span><span class="nome">${esc(e.nome_local)}</span><span class="selo" title="Cadastro que existe só na base local do porteiro, sem registro no servidor">só no porteiro</span></span>`;
   }
+  if (e.uid) return `<span class="pessoa"><span class="avatar vazio">?</span><span class="nome" style="color:var(--text-2);font-weight:400">Tag desconhecida <span class="mono">${esc(e.uid)}</span></span></span>`;
   return `<span class="pessoa"><span class="avatar vazio">?</span><span class="nome" style="color:var(--text-2);font-weight:400">Desconhecido</span></span>`;
 }
 const metodoCel = m => m === "rfid" ? `<span class="metodo">${icone("nfc")}Tag</span>` : `<span class="metodo">${icone("rosto")}Rosto</span>`;
 const resultadoCel = r => r === "liberado" ? `<span class="selo ok">${icone("ok")}Liberado</span>` : `<span class="selo neg">${icone("x")}Negado</span>`;
+function motivoCel(e) {
+  const m = e.motivo ? `<span title="${esc(e.motivo)}">${esc(MOTIVOS[e.motivo] || e.motivo)}</span>` : `<span class="sub">—</span>`;
+  const t = e.turma_codigo ? ` <span class="sub">· ${esc(e.turma_codigo)}</span>` : "";
+  const f = e.feriados_ok === 0 ? ` <span class="selo aviso" title="O porteiro não conseguiu consultar os feriados e tratou o dia como normal">sem feriados</span>` : "";
+  return m + t + f;
+}
+function motivoSelo(m) {
+  const cls = m === "horario" || m === "excecao" || m === "livre" ? "ok" : m === "fora_do_horario" ? "" : "aviso";
+  return `<span class="selo ${cls}">${esc(MOTIVOS[m] || m)}</span>`;
+}
 
 function linhaEvento(e, completa) {
   const novo = estado.carregado && !estado.vistos.has(e.id) ? ' class="novo"' : "";
   return `<tr${novo}><td title="${esc(dataHora(e.ts))}">${completa ? esc(dataHora(e.ts)) : esc(quando(e.ts))}</td>
-    <td>${pessoaCel(e)}</td><td>${metodoCel(e.metodo)}</td><td>${resultadoCel(e.resultado)}</td>
-    <td class="dir mono">${e.similaridade != null ? decimal(e.similaridade, 3) : "—"}</td>
-    ${completa ? `<td class="dir num suave">${e.latencia_ms == null ? "—" : e.latencia_ms < 1 ? "&lt; 1 ms" : Math.round(e.latencia_ms) + " ms"}</td><td class="suave mono">${esc(e.no_id || "—")}</td>` : ""}</tr>`;
+    <td>${pessoaCel(e)}</td><td>${metodoCel(e.metodo)}</td><td>${resultadoCel(e.resultado)}</td><td class="quebra">${motivoCel(e)}</td>
+    ${completa ? `<td class="dir mono">${e.similaridade != null ? decimal(e.similaridade, 3) : "—"}</td><td class="dir num suave">${e.latencia_ms == null ? "—" : e.latencia_ms < 1 ? "&lt; 1 ms" : Math.round(e.latencia_ms) + " ms"}</td><td class="suave mono">${esc(e.no_id || "—")}</td>` : ""}</tr>`;
 }
 const esqueleto = (cols, n = 4) => Array.from({ length: n }, () => `<tr class="esqueleto">${"<td><span></span></td>".repeat(cols)}</tr>`).join("");
+const vazioLinha = (cols, titulo, texto, extra = "") => `<tr><td colspan="${cols}"><div class="vazio-msg"><b>${titulo}</b>${texto}${extra}</div></td></tr>`;
+
+/* ---------- visão geral ---------- */
+function desenharRegra() {
+  const tol = estado.contexto?.tolerancia_min || { antes: 15, depois: 15 };
+  const t = tol.antes === tol.depois ? `±${tol.antes} min` : `${tol.antes} min antes e ${tol.depois} min depois`;
+  $("#regra").innerHTML = `<h2>${icone("info")}Como o porteiro decide quem entra</h2>
+    <p><b>A sala abre só para os alunos matriculados nas ${admin() ? "turmas" : "suas turmas"}, no horário da aula (${t}).</b>
+      Em feriados ela fica bloqueada${admin() ? "" : ", mas você pode liberar exceções: uma reposição num feriado ou uma aula extra. Também pode bloquear uma aula cancelada"}.</p>
+    <ul>
+      <li>Professores e coordenação com rosto ou tag vinculados entram a qualquer hora.</li>
+      <li>Quem decide é o próprio porteiro, na porta: ele guarda a última regra recebida e continua funcionando sem internet.</li>
+      <li>Os feriados vêm da BrasilAPI, consultada pelo porteiro. Se a consulta falhar, o dia vale como dia normal e o painel avisa.</li>
+      <li>Aluno sem cadastro de rosto não entra: o cadastro é feito pela coordenação, com a matrícula do SIGAA.</li>
+    </ul>`;
+}
+
+function feriadoDe(data) { return (estado.feriados?.feriados || []).find(f => f.data === data); }
+
+function desenharSala() {
+  const s = estado.sala;
+  if (!s) { $("#sala").innerHTML = `<div class="sala-estado"><span class="sub">Consultando o estado da sala…</span></div>`; return; }
+  const aberta = s.modo === 1;
+  const hoje = feriadoDe(diaBR());
+  const liberando = s.turmas.filter(t => t.liberando);
+  const canceladas = s.turmas.filter(t => t.motivo === "aula_cancelada");
+  let porque;
+  if (aberta) porque = liberando.length ? liberando.map(t => `${esc(t.codigo)}: ${esc(t.descricao)}`).join(" · ") : "Uma turma está em horário de aula.";
+  else if (s.feriado_hoje) porque = `Hoje é feriado${hoje ? `: ${esc(hoje.nome)}` : ""}. Só entram professores, coordenação e turmas com exceção liberada.`;
+  else if (canceladas.length) porque = `Aula cancelada: ${canceladas.map(t => esc(t.codigo)).join(", ")}.`;
+  else porque = "Nenhuma turma em horário de aula agora. Só entram professores e coordenação.";
+  const turmas = s.turmas.map(t => {
+    const p = t.proxima_aula;
+    return `<li><span><b>${esc(t.codigo)}</b> <span class="sub">${esc(t.nome)}</span></span>
+      <span class="chips">${motivoSelo(t.motivo)}<small>${t.liberando ? "liberando agora" : p ? `próxima aula: ${esc(fmtData(p.data))}, ${esc(p.hora)}` : "sem aula nos próximos 14 dias"}</small></span></li>`;
+  }).join("");
+  const fs = s.feriados_status;
+  const fer = !fs ? `${icone("alerta")} O porteiro ainda não publicou a consulta de feriados`
+    : fs.ok ? `Feriados consultados pelo porteiro em ${esc(dataHoraAno(fs.consultado_em))}`
+    : `<span style="color:var(--warn)">${icone("alerta")} A última consulta de feriados falhou (${esc(dataHoraAno(fs.consultado_em))})</span>`;
+  const leit = s.ultima_leitura;
+  $("#sala").innerHTML = `
+    <header><h2>Sala agora</h2>${s.porteiro_online ? `<span class="selo ok"><span class="ponto on"></span>Porteiro online</span>` : `<span class="selo neg"><span class="ponto off"></span>Porteiro offline</span>`}</header>
+    <div class="sala-estado"><span class="ponto ${aberta ? "on" : "off"}"></span>
+      <div><div class="grande">${aberta ? "Aula em andamento" : "Sala fechada"}</div><div class="porque">${porque}</div></div></div>
+    ${turmas ? `<div class="sala-turmas"><ul>${turmas}</ul></div>` : `<div class="sala-turmas"><ul><li><span class="sub">${admin() ? "Nenhuma turma cadastrada ainda." : "Você ainda não tem turmas. Crie a primeira em Minhas turmas."}</span><a class="btn peq" href="#/turmas">${admin() ? "Turmas" : "Minhas turmas"}</a></li></ul></div>`}
+    <div class="rodape-bloco"><span>${fer}</span>${leit ? `<span>Porta: ${esc(MODOS[leit.modo] || "—")}, ${leit.presenca ? "alguém na frente" : "ninguém na frente"} (${esc(quando(leit.ts))})</span>` : ""}</div>`;
+}
 
 function desenharGeral() {
+  desenharRegra();
+  desenharSala();
+  const ult = estado.eventos.slice(0, 8);
+  $("#ultimos").innerHTML = !estado.carregado ? esqueleto(5) : ult.length ? ult.map(e => linhaEvento(e, false)).join("")
+    : vazioLinha(5, "Nenhum acesso registrado ainda", admin() ? "Os acessos por rosto e por tag aparecem aqui assim que acontecem." : "Os acessos dos alunos das suas turmas aparecem aqui.");
+  const prox = (estado.feriados?.feriados || []).slice(0, 4);
+  $("#resumo-feriados").innerHTML = prox.length ? prox.map(f => `<dt>${esc(fmtData(f.data))}</dt><dd>${esc(f.nome)}</dd>`).join("")
+    : `<dt>Nenhum feriado próximo</dt><dd></dd>`;
+  if (!admin()) return;
   const s = estado.saude, s3 = no("porteiro-s3"), porta = no("porta"), ps = statusDe(porta), s3s = statusDe(s3);
   const portaOn = porta && porta.online && ps.online !== false;
   $("#faixa").innerHTML = `
@@ -612,10 +891,10 @@ function desenharGeral() {
       <span class="det">${s3 ? `${s3s.cadastros != null ? s3s.cadastros + " cadastros na galeria · " : ""}contato ${quando(s3.ultimo_contato)}` : "Ainda não se conectou ao broker"}</span></div>
     <div><span class="rot"><span class="ponto ${porta ? (portaOn ? (ps.aberta ? "aviso" : "on") : "off") : ""}"></span>Porta (LoRa)</span>
       <span class="val">${porta ? (portaOn ? (ps.aberta ? "Aberta" : "Fechada") : "Offline") : "Sem contato"}</span>
-      <span class="det">${porta && portaOn ? `RSSI ${ps.rssi ?? "—"} dBm · SNR ${decimal(ps.snr, 1)} dB` : "O porteiro não recebe o estado do nó"}</span></div>
+      <span class="det">${porta && portaOn ? `RSSI ${ps.rssi ?? "—"} dBm · SNR ${decimal(ps.snr, 1)} dB${ps.modo != null ? " · " + esc(MODOS[ps.modo] || "") : ""}` : "O porteiro não recebe o estado do nó"}</span></div>
     <div><span class="rot"><span class="ponto ${s ? (s.mqtt ? "on" : "off") : ""}"></span>Servidor e broker</span>
       <span class="val">${s ? (s.mqtt ? "Conectado" : "Broker fora") : "…"}</span>
-      <span class="det">${s ? `${s.pessoas} ${s.pessoas === 1 ? "pessoa cadastrada" : "pessoas cadastradas"}` : ""}</span></div>`;
+      <span class="det">${s ? `${s.pessoas} ${s.pessoas === 1 ? "pessoa cadastrada" : "pessoas cadastradas"}${s.politica ? ` · política v${s.politica.versao}` : ""}` : ""}</span></div>`;
 
   const inicio = new Date(); inicio.setHours(0, 0, 0, 0);
   const hoje = estado.eventos.filter(e => e.ts * 1000 >= inicio.getTime());
@@ -624,58 +903,237 @@ function desenharGeral() {
     <div><dt>Acessos hoje</dt><dd>${hoje.length}</dd></div>
     <div><dt>Liberados</dt><dd class="ok">${conta(e => e.resultado === "liberado")}</dd></div>
     <div><dt>Negados</dt><dd class="neg">${conta(e => e.resultado === "negado")}</dd></div>
+    <div><dt>Fora do horário</dt><dd>${conta(e => e.motivo === "fora_do_horario")}</dd></div>
     <div><dt>Por rosto</dt><dd>${conta(e => e.metodo === "face")}</dd></div>
     <div><dt>Por tag</dt><dd>${conta(e => e.metodo === "rfid")}</dd></div>`;
 
-  const ult = estado.eventos.slice(0, 8);
-  $("#ultimos").innerHTML = !estado.carregado ? esqueleto(5) : ult.length ? ult.map(e => linhaEvento(e, false)).join("")
-    : `<tr><td colspan="5"><div class="vazio-msg"><b>Nenhum acesso registrado ainda</b>Os acessos por rosto e por tag aparecem aqui assim que acontecem.</div></td></tr>`;
-
   $("#resumo-porta").innerHTML = porta ? `
     <dt>Estado</dt><dd>${portaOn ? (ps.aberta ? "Aberta" : "Fechada") : "Offline"}</dd>
+    <dt>Modo da sala na porta</dt><dd>${esc(MODOS[ps.modo] ?? "—")}</dd>
     <dt>Último comando</dt><dd>${esc(ps.ultimo_comando || "—")}</dd>
     <dt>Resultado</dt><dd>${esc(ps.ultimo_resultado || "—")}${ps.latencia_ms ? ` · ${Math.round(ps.latencia_ms)} ms` : ""}</dd>
     <dt>Comandos confirmados</dt><dd class="num">${ps.confirmados ?? 0} de ${ps.comandos ?? 0}</dd>
     <dt>Sinal no porteiro</dt><dd class="num">${ps.rssi ?? "—"} dBm</dd>
-    <dt>Sinal na porta</dt><dd class="num">${ps.rssi_no ?? "—"} dBm</dd>
-    <dt>Tags lidas</dt><dd class="num">${ps.rfid_lidas ?? 0} (${ps.rfid_negadas ?? 0} negadas)</dd>`
+    <dt>Sinal na porta</dt><dd class="num">${ps.rssi_no ?? "—"} dBm</dd>`
     : `<dt>Estado</dt><dd>Sem contato</dd>`;
 }
 
+/* ---------- turmas ---------- */
+function agoraDaTurma(id) { return estado.sala?.turmas.find(t => t.id === id); }
+function desenharTurmas() {
+  const lista = estado.turmas;
+  $("#nav-turmas").textContent = estado.carregado ? lista.length : "";
+  const semCad = lista.reduce((n, t) => n + (t.alunos - t.alunos_com_cadastro), 0);
+  $("#turmas-sub").textContent = lista.length ? `${lista.length} ${lista.length === 1 ? "turma" : "turmas"}${semCad ? ` · ${semCad} ${semCad === 1 ? "aluno ainda sem cadastro" : "alunos ainda sem cadastro"}` : ""}` : "";
+  const cols = admin() ? 6 : 5;
+  if (!estado.carregado) { $("#turmas").innerHTML = esqueleto(cols); return; }
+  if (!lista.length) {
+    $("#turmas").innerHTML = vazioLinha(cols, "Nenhuma turma ainda", "Crie a turma com o código do SIGAA e os horários. Depois carregue a lista de alunos exportada do SIGAA.",
+      `<button class="btn primario" type="button" onclick="painelTurma()">${icone("mais")}Nova turma</button>`);
+    return;
+  }
+  $("#turmas").innerHTML = lista.map(t => {
+    const ag = agoraDaTurma(t.id), falta = t.alunos - t.alunos_com_cadastro;
+    return `<tr><td><a href="#/turmas/${t.id}" style="text-decoration:none"><b>${esc(t.codigo)}</b></a><br><span class="sub">${esc(t.nome)}</span></td>
+      ${admin() ? `<td class="suave">${esc(t.professor)}</td>` : ""}
+      <td class="quebra">${t.horarios.length ? esc(horariosTxt(t.horarios)) : `<span class="selo aviso">Sem horário</span>`}</td>
+      <td><span class="num">${t.alunos}</span>${falta ? ` <span class="selo aviso" title="Alunos da lista do SIGAA sem cadastro de rosto: não entram">${falta} sem cadastro</span>` : t.alunos ? ` <span class="selo ok">todos cadastrados</span>` : ` <span class="sub">carregue a lista do SIGAA</span>`}</td>
+      <td>${ag ? motivoSelo(ag.motivo) : "—"}</td>
+      <td><div class="linha-acoes"><a class="btn peq" href="#/turmas/${t.id}">Abrir</a></div></td></tr>`;
+  }).join("");
+}
+
+async function carregarTurma() {
+  if (!estado.turmaId) return;
+  try { estado.turma = await api(`api/turmas/${estado.turmaId}`); }
+  catch (e) { aviso(e.status === 403 ? "Esta turma é de outro professor." : e.message, "erro"); location.hash = "#/turmas"; return; }
+  if (!$('[data-tela="turma"]').hidden) { tituloTela("turma"); desenharTurma(); }
+}
+
+function desenharTurma() {
+  const t = estado.turma;
+  if (!t) { $("#alunos").innerHTML = esqueleto(5); $("#turma-horarios").innerHTML = ""; $("#turma-excecoes").innerHTML = ""; $("#relatorio").innerHTML = ""; return; }
+  const al = t.alunos, sem = al.filter(a => !a.tem_rosto).length;
+  $("#alunos-sub").textContent = al.length ? `· ${al.length} na lista${sem ? `, ${sem} sem cadastro` : ""}` : "";
+  $("#alunos").innerHTML = al.length ? al.map(a => `<tr><td><span class="pessoa">${avatar(a.tem_rosto ? a.pessoa_id : null, a.nome)}<span><span class="nome">${esc(a.nome)}</span><br><span class="mono sub">${esc(a.matricula)}</span></span></span></td>
+      <td>${a.tem_rosto ? `<span class="selo ok">${icone("ok")}Cadastrado</span>` : `<span class="selo aviso" title="Não entra até a coordenação cadastrar o rosto com esta matrícula">${icone("alerta")}Sem rosto</span>`}</td>
+      <td>${a.tem_tag ? `<span class="selo ok">${icone("nfc")}Tem tag</span>` : `<span class="sub">sem tag</span>`}</td>
+      <td class="suave">${esc(a.email || "—")}</td>
+      <td><div class="linha-acoes"><button class="btn peq leve" type="button" onclick="removerAluno('${esc(a.matricula)}')" aria-label="Tirar ${esc(a.nome)} da turma">${icone("x")}Tirar</button></div></td></tr>`).join("")
+    : vazioLinha(5, "Nenhum aluno na turma", "Exporte a lista de participantes no SIGAA e envie o arquivo aqui.",
+        `<button class="btn primario" type="button" onclick="painelSigaa()">${icone("upload")}Carregar alunos do SIGAA</button>`);
+  const tol = `${t.tolerancia_antes} min antes e ${t.tolerancia_depois} min depois`;
+  $("#turma-horarios").innerHTML = (t.horarios.length ? t.horarios.map(h => `<dt>${DIAS_LONGO[h.dia]}</dt><dd>${h.inicio}–${h.fim}</dd>`).join("")
+    : `<dt>Sem horário definido</dt><dd><span class="selo aviso">a sala não abre</span></dd>`) + `<dt>Tolerância</dt><dd>${tol}</dd>`;
+  $("#turma-excecoes").innerHTML = t.excecoes.length ? t.excecoes.map(e => `<tr><td>${esc(fmtData(e.data))}<br><span class="sub">${e.inicio}–${e.fim}</span></td>
+      <td>${e.tipo === "liberar" ? `<span class="selo ok">Liberar</span>` : `<span class="selo neg">Bloquear</span>`}<br><span class="sub">${esc(e.motivo || "")}</span></td>
+      <td><div class="linha-acoes"><button class="btn peq leve icone" type="button" onclick="excluirExcecao(${e.id})" aria-label="Excluir exceção">${icone("lixo")}</button></div></td></tr>`).join("")
+    : `<tr><td><span class="sub">Nenhuma exceção futura.</span></td></tr>`;
+  desenharRelatorio();
+}
+
+function desenharRelatorio() {
+  const r = estado.relatorio;
+  if (!r || r.turma_id !== estado.turmaId) { $("#relatorio").innerHTML = ""; return; }
+  const nomes = l => l.map(a => `${esc(a.nome)} <span class="mono sub">${esc(a.matricula)}</span>`).join(", ");
+  $("#relatorio").innerHTML = `<div class="bloco">
+    <header><div><h2>Importação do SIGAA</h2><div class="sub">${esc(r.arquivo || "")} · ${r.lidos} alunos lidos</div></div>
+      <button class="btn peq leve icone" type="button" aria-label="Fechar o relatório" onclick="estado.relatorio=null;desenharRelatorio()">${icone("x")}</button></header>
+    <dl class="rel-num"><div><dt>Novos</dt><dd class="num">${r.novos.length}</dd></div><div><dt>Atualizados</dt><dd class="num">${r.atualizados.length}</dd></div>
+      <div><dt>Sem alteração</dt><dd class="num">${r.sem_alteracao}</dd></div><div><dt>Linhas ignoradas</dt><dd class="num">${r.ignorados.length}</dd></div>
+      <div><dt>Sem cadastro de rosto</dt><dd class="num" style="color:${r.sem_rosto.length ? "var(--warn)" : "inherit"}">${r.sem_rosto.length}</dd></div>
+      <div><dt>Na turma agora</dt><dd class="num">${r.total_na_turma}</dd></div></dl>
+    <div class="rel-lista">
+      ${r.sem_rosto.length ? `<h3>Ainda não entram (sem cadastro de rosto)</h3><p>${nomes(r.sem_rosto)}</p><p>Peça para esses alunos procurarem a coordenação com a matrícula. Assim que o rosto for cadastrado, eles passam a entrar sem você reenviar a lista.</p>` : `<p>${icone("ok")} Todos os alunos da lista já têm cadastro de rosto.</p>`}
+      ${r.ignorados.length ? `<h3>Linhas ignoradas</h3><p>${r.ignorados.map(i => `linha ${i.linha}: ${esc(i.motivo)}`).join(" · ")}</p>` : ""}
+      ${r.ausentes_no_arquivo.length ? `<h3>${r.ausentes_removidos ? "Retirados da turma (não estavam no arquivo)" : "Estão na turma mas não no arquivo"}</h3><p>${r.ausentes_no_arquivo.map(esc).join(", ")}${r.ausentes_removidos ? "" : ". Para retirá-los, envie de novo marcando “Retirar da turma quem não está no arquivo”."}</p>` : ""}
+    </div></div>`;
+}
+
+/* ---------- feriados e exceções ---------- */
+function origemFeriados() {
+  const st = estado.feriados?.status;
+  if (!st) return { txt: "O porteiro ainda não publicou a consulta de feriados. Até lá, nenhum dia é tratado como feriado.", aviso: true };
+  const u = st.url || "";
+  const fonte = u.includes("brasilapi") ? "na BrasilAPI" : u.includes("/simulada/") ? "na API simulada da central" : `em ${u.split("/")[2] || u}`;
+  if (!st.ok) return { txt: `A última consulta ${fonte} falhou em ${dataHoraAno(st.consultado_em)}. O porteiro usa a lista anterior; sem nenhuma, trata os dias como normais.`, aviso: true };
+  return { txt: `Consultados pelo porteiro ${fonte} em ${dataHoraAno(st.consultado_em)}.`, aviso: false };
+}
+
+function desenharFeriados() {
+  const o = origemFeriados();
+  $("#feriados-origem").innerHTML = o.aviso ? `<span style="color:var(--warn)">${icone("alerta")} ${esc(o.txt)}</span>` : esc(o.txt);
+  const fer = (estado.feriados?.feriados || []).slice(0, 15);
+  $("#feriados").innerHTML = !estado.carregado ? esqueleto(3) : fer.length ? fer.map(f => {
+    const dia = diaSemana(f.data);
+    const afetadas = estado.turmas.filter(t => t.horarios.some(h => h.dia === dia));
+    const chips = afetadas.map(t => {
+      const liberada = estado.excecoes.some(e => e.turma_id === t.id && e.data === f.data && e.tipo === "liberar");
+      return `<span class="chip"><b>${esc(t.codigo)}</b>${liberada ? `<span class="selo ok">${icone("ok")}liberada</span>`
+        : `<button class="btn peq" type="button" onclick="painelExcecao({ turma_id: ${t.id}, data: '${f.data}', tipo: 'liberar', motivo: 'Reposição no feriado' })">Liberar exceção</button>`}</span>`;
+    }).join("");
+    return `<tr><td>${esc(fmtData(f.data))}</td><td>${esc(f.nome)}</td><td class="quebra"><div class="chips">${chips || `<span class="sub">${admin() ? "Nenhuma turma" : "Nenhuma das suas turmas"} tem aula nesse dia</span>`}</div></td></tr>`;
+  }).join("") : vazioLinha(3, "Nenhum feriado próximo", "O porteiro publica a lista depois de consultar a API de feriados.");
+
+  const exc = estado.excecoes;
+  $("#excecoes").innerHTML = !estado.carregado ? esqueleto(7) : exc.length ? exc.map(e => `<tr><td>${esc(fmtData(e.data))}</td><td><b>${esc(e.turma_codigo)}</b></td><td class="num">${e.inicio}–${e.fim}</td>
+      <td>${e.tipo === "liberar" ? `<span class="selo ok">Liberar</span>` : `<span class="selo neg">Bloquear</span>`}</td><td class="quebra suave">${esc(e.motivo || "—")}</td>
+      <td class="suave mono">${esc(e.criado_por || "—")}</td>
+      <td><div class="linha-acoes"><button class="btn peq leve" type="button" onclick="excluirExcecao(${e.id})">${icone("lixo")}Excluir</button></div></td></tr>`).join("")
+    : vazioLinha(7, "Nenhuma exceção futura", "Crie uma exceção para liberar a sala num feriado ou fora do horário, ou para bloquear uma aula cancelada.");
+  if (admin()) { desenharFonte(); desenharSimulada(); }
+}
+
+function desenharFonte() {
+  const c = estado.contexto; if (!c) return;
+  const atual = c.feriados_url, real = atual === c.brasilapi_url, sim = c.simulada_url && atual === c.simulada_url;
+  $("#fonte-feriados").innerHTML = `<header><div><h2>De onde o porteiro consulta os feriados</h2><div class="sub">Cenário alterado da API: troque para a simulada na demonstração</div></div></header>
+    <div class="corpo-bloco">
+      <div class="seg" role="group" aria-label="Fonte dos feriados">
+        <button type="button" aria-pressed="${real}" onclick="definirFonte('${esc(c.brasilapi_url)}')">BrasilAPI (real)</button>
+        <button type="button" aria-pressed="${!!sim}" ${c.simulada_url ? `onclick="definirFonte('${esc(c.simulada_url)}')"` : "disabled"}>API simulada da central</button>
+      </div>
+      <div class="campo"><label for="url-feriados">URL atual (o porteiro troca {ano} pelo ano)</label>
+        <div class="linha-form"><input type="url" id="url-feriados" class="mono" value="${esc(atual)}"><button class="btn primario" type="button" onclick="definirFonte($('#url-feriados').value)">Salvar</button></div></div>
+      <div class="ajuda">${c.simulada_url ? `A simulada fica em <span class="url">${esc(c.simulada_url)}</span>: HTTP sem TLS, só na rede local, só leitura.` : "A API simulada na rede local está desligada: defina CENTRAL_SIMULADA_PORTA e CENTRAL_SIMULADA_URL no central.env do servidor."}
+        A nova URL vai ao porteiro pelo MQTT (porteiro/contexto/config), e ele consulta de novo.</div>
+      ${c.politica ? `<div class="sub">Política publicada: versão ${c.politica.versao}, ${c.politica.bytes} bytes, ${esc(quando(c.politica.em))}.</div>` : ""}
+    </div>`;
+}
+
+function desenharSimulada() {
+  const lista = estado.simulados, ano = diaBR().slice(0, 4);
+  $("#simulada").innerHTML = `<header><div><h2>API simulada de feriados</h2><div class="sub">Mesmo formato da BrasilAPI · <a href="api/simulada/feriados/${ano}" target="_blank" rel="noopener">ver o JSON de ${ano}</a></div></div></header>
+    <div class="corpo-bloco">
+      <div class="chips"><button class="btn peq primario" type="button" onclick="marcarSimulado('${diaBR(1)}', 'Feriado simulado (demonstração)')">Marcar amanhã (${esc(fmtData(diaBR(1)))}) como feriado</button>
+        <button class="btn peq" type="button" onclick="copiarReais()">Copiar os feriados reais</button></div>
+      <form class="linha-form" onsubmit="event.preventDefault();marcarSimulado($('#sim-data').value, $('#sim-nome').value)">
+        <input type="date" id="sim-data" style="flex:0 0 170px" required aria-label="Data"><input type="text" id="sim-nome" placeholder="Nome do feriado" aria-label="Nome do feriado">
+        <button class="btn peq" type="submit">Adicionar</button></form>
+    </div>
+    <div class="tabela"><table><tbody>${lista.length ? lista.map(f => `<tr><td>${esc(fmtData(f.data))}</td><td>${esc(f.nome)}</td>
+      <td><div class="linha-acoes"><button class="btn peq leve icone" type="button" aria-label="Remover" onclick="removerSimulado('${f.data}')">${icone("x")}</button></div></td></tr>`).join("")
+      : `<tr><td><span class="sub">Nenhum feriado na simulada. Copie os reais e acrescente o da demonstração.</span></td></tr>`}</tbody></table></div>`;
+}
+
+async function definirFonte(url) {
+  try { await api("api/contexto", json("PUT", { feriados_url: url.trim() })); aviso("URL enviada ao porteiro. Ele consulta os feriados de novo."); await carregar(); }
+  catch (e) { aviso(e.message, "erro"); }
+}
+async function marcarSimulado(data, nome) {
+  if (!data) return;
+  try { await api("api/simulada/feriados", json("POST", { data, nome: nome || "Feriado simulado" })); aviso(`${fmtData(data)} marcado como feriado na simulada.`); await carregar(); }
+  catch (e) { aviso(e.message, "erro"); }
+}
+async function removerSimulado(data) {
+  try { await api(`api/simulada/feriados/${data}`, { method: "DELETE" }); await carregar(); } catch (e) { aviso(e.message, "erro"); }
+}
+async function copiarReais() {
+  try { const r = await api("api/simulada/feriados/copiar", { method: "POST" }); aviso(`${r.copiados} feriados copiados da consulta real do porteiro.`); await carregar(); }
+  catch (e) { aviso(e.message, "erro"); }
+}
+
+/* ---------- acessos ---------- */
+function desenharAcessos() {
+  const q = estado.buscaA.trim().toLowerCase();
+  const lista = estado.eventos.filter(e => (!estado.filtroRes || e.resultado === estado.filtroRes) && (!estado.filtroMet || e.metodo === estado.filtroMet)
+    && (!q || [e.nome, e.nome_local, e.no_id, e.turma_codigo, e.uid, MOTIVOS[e.motivo]].some(x => (x || "").toLowerCase().includes(q))));
+  $("#acessos").innerHTML = !estado.carregado ? esqueleto(8, 6) : lista.length ? lista.map(e => linhaEvento(e, true)).join("")
+    : vazioLinha(8, "Nenhum acesso com esses filtros", admin() ? "Mude o filtro ou a busca para ver outros acessos." : "Aqui aparecem os acessos dos alunos das suas turmas.");
+}
+
+/* ---------- professores ---------- */
+function desenharUsuarios() {
+  const l = estado.usuarios;
+  $("#usuarios").innerHTML = !estado.carregado ? esqueleto(7) : l.map(u => `<tr><td><b>${esc(u.nome)}</b><br><span class="sub">${esc(u.email || "")}</span></td>
+    <td class="mono suave">${esc(u.login)}</td><td>${u.perfil === "admin" ? `<span class="selo">Coordenação</span>` : "Professor"}</td>
+    <td>${u.pessoa_id ? `<span class="pessoa">${avatar(u.pessoa_id, u.pessoa_nome)}<span class="nome">${esc(u.pessoa_nome)}</span></span>` : `<span class="sub">nenhum: não entra fora do horário</span>`}</td>
+    <td class="num">${u.turmas}</td><td>${u.ativo ? `<span class="selo ok">Ativo</span>` : `<span class="selo neg">Desativado</span>`}</td>
+    <td><div class="linha-acoes"><button class="btn peq leve" type="button" onclick="painelUsuario(${u.id})">${icone("editar")}Editar</button>
+      ${u.senha_do_env || u.id === estado.eu.id ? "" : `<button class="btn peq leve" type="button" onclick="alternarUsuario(${u.id}, ${!u.ativo})">${u.ativo ? "Desativar" : "Ativar"}</button>
+      <button class="btn peq leve icone" type="button" aria-label="Excluir ${esc(u.nome)}" onclick="pedirExclusaoUsuario(${u.id})">${icone("lixo")}</button>`}</div></td></tr>`).join("");
+}
+async function alternarUsuario(id, ativo) {
+  try { await api(`api/usuarios/${id}`, json("PUT", { ativo })); aviso(ativo ? "Usuário ativado." : "Usuário desativado: não entra mais no painel nem na sala."); await carregar(); }
+  catch (e) { aviso(e.message, "erro"); }
+}
+function pedirExclusaoUsuario(id) {
+  const u = estado.usuarios.find(x => x.id === id); if (!u) return;
+  confirmar(`Excluir ${u.nome}?`, "O usuário perde o acesso ao painel. Professores com turmas não podem ser excluídos: transfira as turmas antes.", async () => {
+    await api(`api/usuarios/${id}`, { method: "DELETE" }); aviso("Usuário excluído."); await carregar();
+  });
+}
+
+/* ---------- pessoas ---------- */
 function desenharPessoas() {
   const q = estado.buscaP.trim().toLowerCase();
-  const lista = estado.pessoas.filter(p => !q || p.nome.toLowerCase().includes(q) || String(p.id) === q || (p.tags || "").toLowerCase().includes(q));
-  if (!estado.carregado) { $("#pessoas").innerHTML = esqueleto(5); return; }
+  const lista = estado.pessoas.filter(p => !q || p.nome.toLowerCase().includes(q) || String(p.id) === q || (p.tags || "").toLowerCase().includes(q) || (p.matricula || "").includes(q));
+  $("#nav-pessoas").textContent = estado.carregado ? estado.pessoas.length : "";
+  if (!estado.carregado) { $("#pessoas").innerHTML = esqueleto(6); return; }
   if (!lista.length) {
-    $("#pessoas").innerHTML = `<tr><td colspan="5"><div class="vazio-msg">${q
-      ? `<b>Nenhuma pessoa encontrada</b>Nada corresponde a “${esc(estado.buscaP)}”.`
-      : `<b>Nenhuma pessoa cadastrada</b>Cadastre a primeira pessoa pela câmera ou com uma foto. Ela vai para o porteiro em seguida.<button class="btn primario" type="button" onclick="abrirCadastro()">${icone("mais")}Cadastrar pessoa</button>`}</div></td></tr>`;
+    $("#pessoas").innerHTML = vazioLinha(6, q ? "Nenhuma pessoa encontrada" : "Nenhuma pessoa cadastrada", q ? `Nada corresponde a “${esc(estado.buscaP)}”.`
+      : "Cadastre a primeira pessoa pela câmera ou com uma foto. Ela vai para o porteiro em seguida.", q ? "" : `<button class="btn primario" type="button" onclick="abrirCadastro()">${icone("mais")}Cadastrar pessoa</button>`);
     return;
   }
   $("#pessoas").innerHTML = lista.map(p => {
     const tags = (p.tags || "").split(",").filter(Boolean);
     const editando = estado.editandoTag === p.id;
     return `<tr id="p-${p.id}"${estado.destaque === p.id ? ' class="novo"' : ""}>
-      <td><span class="pessoa"><img class="avatar g" src="api/pessoas/${p.id}/foto" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'avatar g',textContent:'${esc(iniciais(p.nome))}'}))">
-        <span><span class="nome">${esc(p.nome)}</span><br><span class="mono" style="color:var(--text-3);font-size:12px">#${p.id}${p.origem === "s3" ? " · cadastrado no porteiro" : ""}</span></span></span></td>
+      <td><span class="pessoa">${avatar(p.id, p.nome, "g")}
+        <span><span class="nome">${esc(p.nome)}</span><br><span class="mono" style="color:var(--text-3);font-size:12px">#${p.id}${p.origem === "s3" ? " · cadastrado no porteiro" : ""}${p.criado_em ? " · " + new Date(p.criado_em * 1000).toLocaleDateString("pt-BR") : ""}</span></span></span></td>
+      <td>${p.matricula ? `<span class="mono">${esc(p.matricula)}</span>` : p.usuario ? `<span class="selo" title="Vinculada ao usuário ${esc(p.usuario)}: entra a qualquer hora">${esc(p.usuario)}</span>` : `<span class="sub">—</span>`}</td>
+      <td class="quebra suave">${esc((p.turmas || "").split(",").join(", ") || "—")}</td>
       <td><div class="tags">${tags.map(t => `<span class="tag">${esc(t)}<button type="button" aria-label="Remover a tag ${esc(t)}" onclick="removerTag('${esc(t)}')">${icone("x")}</button></span>`).join("")}
         ${editando ? `<form class="tag-form" onsubmit="salvarTag(event, ${p.id})"><input type="text" id="nova-tag" aria-label="UID da nova tag" placeholder="UID" maxlength="20" required pattern="[0-9A-Fa-f]+"><button class="btn peq primario" type="submit">Salvar</button><button class="btn peq leve" type="button" onclick="editarTag(null)">Cancelar</button></form>`
           : `<button class="btn peq leve" type="button" onclick="editarTag(${p.id})">${icone("mais")}Tag</button>`}</div></td>
       <td class="suave" title="${esc(dataHora(p.ultimo_acesso))}">${esc(quando(p.ultimo_acesso))}</td>
-      <td class="suave">${p.criado_em ? new Date(p.criado_em * 1000).toLocaleDateString("pt-BR") : "—"}</td>
-      <td><div class="linha-acoes"><button class="btn peq leve" type="button" onclick="pedirExclusao(${p.id})" aria-label="Excluir ${esc(p.nome)}">${icone("lixo")}Excluir</button></div></td></tr>`;
+      <td><div class="linha-acoes"><button class="btn peq leve" type="button" onclick="painelPessoa(${p.id})">${icone("editar")}Editar</button>
+        <button class="btn peq leve" type="button" onclick="pedirExclusao(${p.id})" aria-label="Excluir ${esc(p.nome)}">${icone("lixo")}Excluir</button></div></td></tr>`;
   }).join("");
   if (estado.editandoTag != null) $("#nova-tag")?.focus();
 }
 
-function desenharAcessos() {
-  const q = estado.buscaA.trim().toLowerCase();
-  const lista = estado.eventos.filter(e => (!estado.filtroRes || e.resultado === estado.filtroRes) && (!estado.filtroMet || e.metodo === estado.filtroMet)
-    && (!q || (e.nome || "").toLowerCase().includes(q) || (e.nome_local || "").toLowerCase().includes(q) || (e.no_id || "").toLowerCase().includes(q)));
-  $("#acessos").innerHTML = !estado.carregado ? esqueleto(7, 6) : lista.length ? lista.map(e => linhaEvento(e, true)).join("")
-    : `<tr><td colspan="7"><div class="vazio-msg"><b>Nenhum acesso com esses filtros</b>Mude o filtro ou a busca para ver outros acessos.</div></td></tr>`;
-}
-
+/* ---------- dispositivos ---------- */
 function kv(pares) { return `<dl class="kv">${pares.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`; }
 function desenharDispositivos() {
   const s3 = no("porteiro-s3"), porta = no("porta"), a = statusDe(s3), b = statusDe(porta);
@@ -683,37 +1141,47 @@ function desenharDispositivos() {
   const pill = (on, txtOn = "Online") => on ? `<span class="selo ok"><span class="ponto on"></span>${txtOn}</span>` : `<span class="selo neg"><span class="ponto off"></span>Offline</span>`;
   const portaOn = porta && porta.online && b.online !== false;
   $("#dispositivos").innerHTML = `
-    <div class="bloco">${cab(s3, "rosto", "Porteiro", "ESP32-S3 N16R8 · reconhecimento facial e gateway LoRa", s3 ? pill(s3.online) : `<span class="selo">Sem contato</span>`)}
+    <div class="bloco">${cab(s3, "rosto", "Porteiro", "ESP32-S3 N16R8 · reconhecimento facial, RFID e gateway LoRa", s3 ? pill(s3.online) : `<span class="selo">Sem contato</span>`)}
       ${s3 ? kv([["Último contato", esc(dataHora(s3.ultimo_contato))], ["Versão do firmware", `<span class="mono">${esc(s3.versao_firmware || a.versao || "—")}</span>`],
         ["Endereço IP", `<span class="mono">${esc(a.ip || "—")}</span>`], ["Cadastros na galeria", `<span class="num">${a.cadastros ?? "—"}</span>`],
-        ["Sincronizados com o servidor", `<span class="num">${a.sincronizados ?? "—"}</span>`], ["Tempo ligado", esc(duracao(a.uptime_s))],
-        ["Último reinício", esc(a.reset || "—")], ["Memória livre", `<span class="num">${a.psram_livre_kb ?? "—"} KB PSRAM · ${a.interna_livre_kb ?? "—"} KB interna</span>`]])
+        ["Sincronizados com o servidor", `<span class="num">${a.sincronizados ?? "—"}</span>`], ["Versão da política", `<span class="num">${a.politica_versao ?? a.politica ?? "—"}</span>`],
+        ["Tempo ligado", esc(duracao(a.uptime_s))], ["Último reinício", esc(a.reset || "—")],
+        ["Memória livre", `<span class="num">${a.psram_livre_kb ?? "—"} KB PSRAM · ${a.interna_livre_kb ?? "—"} KB interna</span>`]])
         + `<details class="bruto"><summary>Status bruto (MQTT)</summary><pre>${esc(JSON.stringify(a, null, 2))}</pre></details>`
         : `<div class="vazio-msg"><b>O porteiro ainda não se conectou</b>Ele aparece aqui quando publicar o status no broker.</div>`}
     </div>
-    <div class="bloco">${cab(porta, "porta", "Nó da porta", "ESP32 DevKit · servo, relé, LED, buzzer e leitor RFID", porta ? pill(portaOn, b.aberta ? "Aberta" : "Online") : `<span class="selo">Sem contato</span>`)}
+    <div class="bloco">${cab(porta, "porta", "Nó da porta", "ESP32 DevKit · servo, relé, LED, buzzer, leitor RFID e HC-SR04", porta ? pill(portaOn, b.aberta ? "Aberta" : "Online") : `<span class="selo">Sem contato</span>`)}
       ${porta ? kv([["Último contato", esc(dataHora(porta.ultimo_contato))], ["Estado", portaOn ? (b.aberta ? "Aberta" : "Fechada") : "Offline"],
-          ["Aberturas desde o boot", `<span class="num">${b.aberturas ?? "—"}</span>`], ["Tempo ligado", esc(duracao(b.uptime_s))]])
+          ["Modo da sala", esc(MODOS[b.modo] ?? "—")], ["Aberturas desde o boot", `<span class="num">${b.aberturas ?? "—"}</span>`], ["Tempo ligado", esc(duracao(b.uptime_s))]])
         + `<div class="grupo-kv"><h3>Rádio LoRa · 915 MHz</h3>${kv([["Sinal no porteiro", `<span class="num">${b.rssi ?? "—"} dBm · SNR ${decimal(b.snr, 1)} dB</span>`],
           ["Sinal na porta", `<span class="num">${b.rssi_no ?? "—"} dBm</span>`], ["Comandos confirmados", `<span class="num">${b.confirmados ?? 0} de ${b.comandos ?? 0}</span>`],
           ["Sem resposta", `<span class="num">${b.sem_resposta ?? 0}</span>`], ["Último comando", `${esc(b.ultimo_comando || "—")} · ${esc(b.ultimo_resultado || "—")}`],
           ["Latência do último ABRIR", `<span class="num">${b.latencia_ms ? Math.round(b.latencia_ms) + " ms" : "—"}</span>`]])}</div>`
-        + `<div class="grupo-kv"><h3>Leitor RFID</h3>${kv([["Tags lidas", `<span class="num">${b.rfid_lidas ?? 0}</span>`], ["Negadas", `<span class="num">${b.rfid_negadas ?? 0}</span>`],
-          ["Decididas sem o servidor", `<span class="num">${b.rfid_locais ?? 0}</span>`], ["Última decisão", esc(b.rfid_ultima_decisao || "—")]])}</div>`
         + `<details class="bruto"><summary>Status bruto (MQTT)</summary><pre>${esc(JSON.stringify(b, null, 2))}</pre></details>`
         : `<div class="vazio-msg"><b>O nó da porta ainda não respondeu</b>O porteiro publica o estado dele assim que receber o primeiro STATUS pelo rádio.</div>`}
     </div>`;
+  const l = estado.sensor;
+  $("#sensor").innerHTML = l.length ? l.map(x => `<tr><td title="${esc(dataHora(x.ts))}">${esc(dataHora(x.ts))}</td>
+      <td class="dir num">${x.distancia_cm == null ? `<span class="sub">sem leitura</span>` : x.distancia_cm + " cm"}</td>
+      <td>${x.presenca ? `<span class="selo aviso">alguém na frente</span>` : `<span class="sub">ninguém</span>`}</td>
+      <td class="dir num">${x.aproximacoes ?? "—"}</td><td class="dir num">${x.passagens ?? "—"}</td><td>${esc(MODOS[x.modo] ?? "—")}</td></tr>`).join("")
+    : vazioLinha(6, "Nenhuma leitura ainda", "O nó da porta envia a cada mudança de presença e a cada 15 s com alguém na frente.");
 }
 
 function desenhar() {
   const s = estado.saude;
   $("#broker-ponto").className = "ponto " + (s ? (s.mqtt ? "on" : "off") : "");
   $("#broker-txt").textContent = s ? (s.mqtt ? "Broker MQTT conectado" : "Broker MQTT desconectado") : "Verificando o broker…";
-  $("#nav-pessoas").textContent = estado.carregado ? estado.pessoas.length : "";
+  $("#nav-turmas").textContent = estado.carregado ? estado.turmas.length : "";
+  $("#nav-pessoas").textContent = estado.carregado && admin() ? estado.pessoas.length : "";
   const tela = document.querySelector("[data-tela]:not([hidden])")?.dataset.tela;
   if (tela === "geral") desenharGeral();
-  else if (tela === "pessoas") desenharPessoas();
+  else if (tela === "turmas") desenharTurmas();
+  else if (tela === "turma") desenharTurma();
+  else if (tela === "feriados") desenharFeriados();
   else if (tela === "acessos") desenharAcessos();
+  else if (tela === "professores") desenharUsuarios();
+  else if (tela === "pessoas") desenharPessoas();
   else if (tela === "dispositivos") desenharDispositivos();
   if (estado.carregado) estado.eventos.forEach(e => estado.vistos.add(e.id));
 }
@@ -721,9 +1189,17 @@ function desenhar() {
 async function carregar(tudo = true) {
   if (document.hidden) return;
   try {
-    const [s, e, n, p] = await Promise.all([api("api/saude"), api("api/eventos?limite=300"), api("api/nos"), tudo ? api("api/pessoas") : null]);
-    Object.assign(estado, { saude: s, eventos: e, nos: n });
-    if (p) estado.pessoas = p;
+    if (!estado.eu) { estado.eu = await api("api/eu"); aplicarPerfil(); rota(); }
+    const a = admin();
+    const pedidos = {
+      saude: api("api/saude"), sala: api("api/sala/agora"), eventos: api("api/eventos?limite=300"),
+      nos: a ? api("api/nos") : null, sensor: a ? api("api/sensor?limite=40") : null,
+      turmas: tudo ? api("api/turmas") : null, feriados: tudo ? api("api/feriados") : null, excecoes: tudo ? api("api/excecoes") : null,
+      contexto: tudo ? api("api/contexto") : null, pessoas: tudo && a ? api("api/pessoas") : null,
+      usuarios: tudo && a ? api("api/usuarios") : null, simulados: tudo && a ? api("api/simulada/feriados") : null,
+    };
+    const chaves = Object.keys(pedidos), valores = await Promise.all(Object.values(pedidos));
+    chaves.forEach((k, i) => { if (valores[i] != null) estado[k] = valores[i]; });
     const primeira = !estado.carregado;
     estado.carregado = true;
     if (primeira) estado.eventos.forEach(ev => estado.vistos.add(ev.id));
@@ -749,6 +1225,194 @@ grupo("#filtro-metodo", "filtroMet");
 $("#busca-pessoas").addEventListener("input", e => { estado.buscaP = e.target.value; desenhar(); });
 $("#busca-acessos").addEventListener("input", e => { estado.buscaA = e.target.value; desenhar(); });
 
+/* ---------- painel genérico ---------- */
+const painel = $("#painel");
+let aoEnviarPainel = null;
+function abrirPainel(titulo, html, rotulo, aoEnviar) {
+  $("#painel-titulo").textContent = titulo;
+  $("#painel-corpo").innerHTML = html;
+  $("#painel-erro").hidden = true;
+  $("#painel-ok").textContent = rotulo; $("#painel-ok").disabled = false;
+  aoEnviarPainel = aoEnviar;
+  painel.showModal();
+  painel.querySelector("#painel-corpo input:not([type=hidden]), #painel-corpo select")?.focus();
+}
+function fecharPainel() { if (painel.open) painel.close(); }
+$("#painel-form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const b = $("#painel-ok"), rot = b.textContent;
+  b.disabled = true; b.innerHTML = `<span class="giro"></span>${esc(rot)}`;
+  $("#painel-erro").hidden = true;
+  try { await aoEnviarPainel(); fecharPainel(); }
+  catch (e) { $("#painel-erro-txt").textContent = e.message === "Failed to fetch" ? "Sem conexão com a central. Tente de novo." : e.message; $("#painel-erro").hidden = false; }
+  b.disabled = false; b.textContent = rot;
+});
+const val = id => $(id)?.value.trim() ?? "";
+const campo = (id, rotulo, input, ajuda = "") => `<div class="campo"><label for="${id}">${rotulo}</label>${input}${ajuda ? `<div class="ajuda">${ajuda}</div>` : ""}</div>`;
+const opcoes = (lista, sel) => lista.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(sel) ? " selected" : ""}>${esc(t)}</option>`).join("");
+
+let acaoConfirma = null;
+function confirmar(titulo, texto, acao, rotulo = "Excluir") {
+  acaoConfirma = acao;
+  $("#confirma-titulo").textContent = titulo; $("#confirma-txt").textContent = texto; $("#confirma-sim").textContent = rotulo;
+  $("#confirma").showModal(); $("#confirma-nao").focus();
+}
+$("#confirma-nao").addEventListener("click", () => $("#confirma").close());
+$("#confirma-sim").addEventListener("click", async () => {
+  const b = $("#confirma-sim"); b.disabled = true;
+  try { await acaoConfirma(); $("#confirma").close(); } catch (e) { aviso(e.message, "erro"); }
+  b.disabled = false;
+});
+
+/* turma: criar e editar */
+function linhaHorario(h = { dia: 2, inicio: "10:00", fim: "11:50" }) {
+  return `<div class="hor-linha"><select class="h-dia" aria-label="Dia da semana">${opcoes(DIAS_LONGO.map((d, i) => [i, d]), h.dia)}</select>
+    <input type="time" class="h-ini" value="${h.inicio}" aria-label="Início" required><input type="time" class="h-fim" value="${h.fim}" aria-label="Fim" required>
+    <button class="btn peq leve icone" type="button" aria-label="Remover horário" onclick="this.parentElement.remove()">${icone("x")}</button></div>`;
+}
+const editorHorarios = hs => `<div class="campo"><span class="rotulo">Horários semanais (fuso de Brasília)</span><div id="horarios-lista" style="display:grid;gap:8px">${hs.map(linhaHorario).join("")}</div>
+  <div><button class="btn peq" type="button" onclick="$('#horarios-lista').insertAdjacentHTML('beforeend', linhaHorario())">${icone("mais")}Adicionar horário</button></div>
+  <div class="ajuda">Como no SIGAA: por exemplo, terça e quinta das 10:00 às 11:50. A tolerância vale antes do início e depois do fim.</div></div>`;
+const lerHorarios = () => [...document.querySelectorAll("#horarios-lista .hor-linha")].map(l => ({ dia: Number(l.querySelector(".h-dia").value), inicio: l.querySelector(".h-ini").value, fim: l.querySelector(".h-fim").value }));
+
+function painelTurma(t) {
+  const nova = !t;
+  const profs = estado.usuarios.filter(u => u.ativo).map(u => [u.id, `${u.nome}${u.perfil === "admin" ? " (coordenação)" : ""}`]);
+  abrirPainel(nova ? "Nova turma" : `Editar ${t.codigo}`, `
+    ${campo("t-codigo", "Código da turma no SIGAA", `<input type="text" id="t-codigo" maxlength="40" value="${esc(t?.codigo || "")}" placeholder="PPMEC0166 - T03" required>`)}
+    ${campo("t-nome", "Nome da disciplina", `<input type="text" id="t-nome" maxlength="120" value="${esc(t?.nome || "")}" placeholder="Tópicos Avançados em Sistemas Mecatrônicos 3" required>`)}
+    ${admin() ? campo("t-prof", "Professor", `<select id="t-prof">${opcoes(profs, t?.professor_id ?? estado.eu.id)}</select>`) : ""}
+    <div class="linha2">${campo("t-antes", "Tolerância antes (min)", `<input type="number" id="t-antes" min="0" max="120" value="${t?.tolerancia_antes ?? estado.contexto?.tolerancia_min?.antes ?? 15}">`)}
+      ${campo("t-depois", "Tolerância depois (min)", `<input type="number" id="t-depois" min="0" max="120" value="${t?.tolerancia_depois ?? estado.contexto?.tolerancia_min?.depois ?? 15}">`)}</div>
+    ${nova ? editorHorarios([{ dia: 2, inicio: "10:00", fim: "11:50" }, { dia: 4, inicio: "10:00", fim: "11:50" }]) : ""}`,
+    nova ? "Criar turma" : "Salvar", async () => {
+      const corpo = { codigo: val("#t-codigo"), nome: val("#t-nome"), tolerancia_antes: Number(val("#t-antes")), tolerancia_depois: Number(val("#t-depois")) };
+      if (admin()) corpo.professor_id = Number(val("#t-prof"));
+      if (nova) {
+        const r = await api("api/turmas", json("POST", { ...corpo, horarios: lerHorarios() }));
+        aviso(`Turma ${r.codigo} criada. Agora carregue os alunos do SIGAA.`); await carregar(); location.hash = `#/turmas/${r.id}`;
+      } else {
+        await api(`api/turmas/${t.id}`, json("PUT", corpo)); aviso("Turma atualizada. O porteiro já recebeu a mudança."); await Promise.all([carregar(), carregarTurma()]);
+      }
+    });
+}
+function painelHorarios() {
+  const t = estado.turma; if (!t) return;
+  abrirPainel(`Horários de ${t.codigo}`, editorHorarios(t.horarios.length ? t.horarios : [{ dia: 2, inicio: "10:00", fim: "11:50" }]), "Salvar horários", async () => {
+    await api(`api/turmas/${t.id}/horarios`, json("PUT", lerHorarios())); aviso("Horários salvos e enviados ao porteiro."); await Promise.all([carregar(), carregarTurma()]);
+  });
+}
+function pedirExclusaoTurma() {
+  const t = estado.turma; if (!t) return;
+  confirmar(`Excluir ${t.codigo}?`, "Os horários, a lista de alunos e as exceções da turma são apagados, e os alunos deixam de entrar por esta turma. O histórico de acessos fica.", async () => {
+    await api(`api/turmas/${t.id}`, { method: "DELETE" }); aviso("Turma excluída."); estado.turmaId = null; location.hash = "#/turmas"; await carregar();
+  });
+}
+async function removerAluno(matricula) {
+  const nome = estado.turma?.alunos.find(a => a.matricula === matricula)?.nome || matricula;
+  confirmar(`Tirar ${nome} da turma?`, "O aluno deixa de entrar pelos horários desta turma. O cadastro de rosto continua com a coordenação.", async () => {
+    await api(`api/turmas/${estado.turmaId}/alunos/${encodeURIComponent(matricula)}`, { method: "DELETE" }); aviso("Aluno retirado da turma."); await Promise.all([carregar(), carregarTurma()]);
+  }, "Tirar da turma");
+}
+
+/* SIGAA */
+function painelSigaa() {
+  const t = estado.turma; if (!t) return;
+  abrirPainel(`Carregar alunos de ${t.codigo}`, `
+    <div class="termo"><p><b>O SIGAA não tem uma API aberta</b>, então a lista vem de um arquivo exportado por você:</p>
+      <ol class="passos">
+        <li>No SIGAA, entre no <b>Portal do Docente</b> e abra a <b>Turma Virtual</b> desta turma.</li>
+        <li>No menu <b>Alunos</b> (ou <b>Participantes</b>), abra a lista de participantes da turma.</li>
+        <li>Use a opção de <b>exportar para planilha</b>. Se o arquivo vier em XLS ou PDF, abra no Excel, LibreOffice ou Google Planilhas e use <b>Salvar como → CSV</b>.</li>
+        <li>Envie o arquivo aqui. Ele precisa ter as colunas <b>Matrícula</b> e <b>Nome</b> (ou Discente); o <b>E-mail</b> é opcional.</li>
+      </ol>
+      <p>Os nomes dos menus podem mudar entre versões do SIGAA. Separador ; ou , e acentos em UTF-8 ou Latin-1 funcionam.</p></div>
+    <div class="campo"><span class="rotulo">Arquivo CSV</span>
+      <label class="solta" id="csv-solta"><svg class="i" style="width:22px;height:22px"><use href="#i-upload"/></svg>
+        <span id="csv-nome"><b>Escolha o arquivo</b> ou arraste para cá</span><span class="ajuda">.csv, até 1 MB</span>
+        <input type="file" id="csv" accept=".csv,text/csv,text/plain" class="sr" onchange="$('#csv-nome').innerHTML = this.files[0] ? '<b>' + esc(this.files[0].name) + '</b>' : ''"></label></div>
+    <label class="check"><input type="checkbox" id="csv-substituir">Retirar da turma quem não está no arquivo (trancamentos e cancelamentos)</label>
+    <div class="ajuda">Reenviar a lista não duplica ninguém: cada aluno é atualizado pela matrícula.</div>`, "Enviar lista", async () => {
+      const f = $("#csv").files[0];
+      if (!f) throw new Error("Escolha o arquivo CSV exportado do SIGAA.");
+      const fd = new FormData(); fd.set("arquivo", f, f.name); fd.set("substituir", $("#csv-substituir").checked ? "true" : "false");
+      const r = await api(`api/turmas/${t.id}/alunos/sigaa`, { method: "POST", body: fd });
+      estado.relatorio = { ...r, turma_id: t.id };
+      aviso(`${r.lidos} alunos lidos: ${r.novos.length} novos, ${r.atualizados.length} atualizados.`);
+      await Promise.all([carregar(), carregarTurma()]);
+    });
+  const sol = $("#csv-solta");
+  ["dragenter", "dragover"].forEach(tp => sol.addEventListener(tp, e => { e.preventDefault(); sol.classList.add("sobre"); }));
+  ["dragleave", "drop"].forEach(tp => sol.addEventListener(tp, e => { e.preventDefault(); sol.classList.remove("sobre"); }));
+  sol.addEventListener("drop", e => { const dt = new DataTransfer(); if (e.dataTransfer.files[0]) { dt.items.add(e.dataTransfer.files[0]); $("#csv").files = dt.files; $("#csv").dispatchEvent(new Event("change")); } });
+}
+
+/* exceção */
+function painelExcecao(p) {
+  if (!estado.turmas.length) { aviso("Crie uma turma antes de criar exceções.", "erro"); return; }
+  const tid = p.turma_id ?? estado.turmas[0].id;
+  const t = estado.turmas.find(x => x.id === tid) || estado.turmas[0];
+  const data = p.data || diaBR(1);
+  const h = t.horarios.find(x => x.dia === diaSemana(data)) || t.horarios[0] || { inicio: "08:00", fim: "12:00" };
+  abrirPainel("Nova exceção", `
+    ${campo("e-turma", "Turma", `<select id="e-turma">${opcoes(estado.turmas.map(x => [x.id, x.codigo]), t.id)}</select>`)}
+    ${campo("e-tipo", "O que fazer", `<select id="e-tipo">${opcoes([["liberar", "Liberar a sala (reposição, feriado, aula extra)"], ["bloquear", "Bloquear a sala (aula cancelada)"]], p.tipo || "liberar")}</select>`)}
+    <div class="linha3">${campo("e-data", "Data", `<input type="date" id="e-data" value="${data}" required>`)}
+      ${campo("e-ini", "Início", `<input type="time" id="e-ini" value="${h.inicio}" required>`)}${campo("e-fim", "Fim", `<input type="time" id="e-fim" value="${h.fim}" required>`)}</div>
+    ${campo("e-motivo", "Motivo <span class=\"ajuda\">(aparece para a coordenação)</span>", `<input type="text" id="e-motivo" maxlength="200" value="${esc(p.motivo || "")}" placeholder="Reposição da aula do dia 20">`)}
+    <div class="ajuda">A exceção vale só no intervalo, sem a tolerância do horário. Ela chega ao porteiro em poucos segundos.</div>`, "Criar exceção", async () => {
+      await api(`api/turmas/${val("#e-turma")}/excecoes`, json("POST", { data: val("#e-data"), inicio: val("#e-ini"), fim: val("#e-fim"), tipo: val("#e-tipo"), motivo: val("#e-motivo") }));
+      aviso("Exceção criada e enviada ao porteiro."); await carregar(); if (estado.turmaId) await carregarTurma();
+    });
+}
+async function excluirExcecao(id) {
+  confirmar("Excluir a exceção?", "A regra normal da turma volta a valer nesse dia.", async () => {
+    await api(`api/excecoes/${id}`, { method: "DELETE" }); aviso("Exceção excluída."); await carregar(); if (estado.turmaId) await carregarTurma();
+  });
+}
+
+/* professores */
+function painelUsuario(id) {
+  const u = id ? estado.usuarios.find(x => x.id === id) : null;
+  const pessoas = [["", "Nenhum"], ...estado.pessoas.map(p => [p.id, `${p.nome} (#${p.id})`])];
+  abrirPainel(u ? `Editar ${u.nome}` : "Novo professor", `
+    ${campo("u-nome", "Nome", `<input type="text" id="u-nome" maxlength="80" value="${esc(u?.nome || "")}" required>`)}
+    ${u ? "" : campo("u-login", "Login", `<input type="text" id="u-login" class="mono" maxlength="32" autocomplete="off" placeholder="jones.mori" required>`, "Letras minúsculas, números, ponto e hífen.")}
+    ${campo("u-email", "E-mail", `<input type="email" id="u-email" maxlength="120" value="${esc(u?.email || "")}">`)}
+    ${u?.senha_do_env ? "" : campo("u-perfil", "Perfil", `<select id="u-perfil">${opcoes([["professor", "Professor: só as próprias turmas"], ["admin", "Coordenação: tudo"]], u?.perfil || "professor")}</select>`)}
+    ${u?.senha_do_env ? `<div class="ajuda">A senha desta conta fica no arquivo .env do servidor.</div>` : campo("u-senha", u ? "Nova senha <span class=\"ajuda\">(deixe em branco para manter)</span>" : "Senha inicial", `<input type="password" id="u-senha" minlength="8" autocomplete="new-password" ${u ? "" : "required"}>`, "Pelo menos 8 caracteres. O professor pode trocar depois.")}
+    ${campo("u-pessoa", "Rosto e tag vinculados", `<select id="u-pessoa">${opcoes(pessoas, u?.pessoa_id ?? "")}</select>`, "Cadastre o rosto em Pessoas e vincule aqui: a pessoa vinculada entra na sala a qualquer hora.")}`,
+    u ? "Salvar" : "Criar professor", async () => {
+      const pessoa = val("#u-pessoa");
+      if (u) {
+        const corpo = { nome: val("#u-nome"), email: val("#u-email") };
+        if (!u.senha_do_env) { corpo.perfil = val("#u-perfil"); if (val("#u-senha")) corpo.senha = $("#u-senha").value; }
+        if (pessoa) corpo.pessoa_id = Number(pessoa); else corpo.desvincular_pessoa = true;
+        await api(`api/usuarios/${u.id}`, json("PUT", corpo)); aviso("Usuário atualizado.");
+      } else {
+        await api("api/usuarios", json("POST", { nome: val("#u-nome"), login: val("#u-login").toLowerCase(), email: val("#u-email") || null,
+          perfil: val("#u-perfil"), senha: $("#u-senha").value, pessoa_id: pessoa ? Number(pessoa) : null }));
+        aviso("Professor criado. Envie o login e a senha a ele.");
+      }
+      await carregar();
+    });
+}
+$("#minha-senha").addEventListener("click", () => abrirPainel("Trocar minha senha", `
+  ${campo("s-atual", "Senha atual", `<input type="password" id="s-atual" autocomplete="current-password" required>`)}
+  ${campo("s-nova", "Senha nova", `<input type="password" id="s-nova" minlength="8" autocomplete="new-password" required>`, "Pelo menos 8 caracteres. Depois de trocar, o navegador pede o login de novo.")}`,
+  "Trocar senha", async () => { await api("api/eu/senha", json("PUT", { atual: $("#s-atual").value, nova: $("#s-nova").value })); aviso("Senha trocada. Entre de novo com a senha nova."); setTimeout(() => location.reload(), 1500); }));
+
+/* pessoas */
+function painelPessoa(id) {
+  const p = estado.pessoas.find(x => x.id === id); if (!p) return;
+  abrirPainel(`Editar ${p.nome}`, `
+    ${campo("p-nome", "Nome", `<input type="text" id="p-nome" maxlength="60" value="${esc(p.nome)}" required>`)}
+    ${campo("p-mat", "Matrícula", `<input type="text" id="p-mat" class="mono" maxlength="20" value="${esc(p.matricula || "")}" placeholder="241000001">`, "A mesma da lista do SIGAA: liga o rosto às turmas do aluno. Deixe em branco para professores.")}`,
+    "Salvar", async () => {
+      await api(`api/pessoas/${id}`, json("PUT", { nome: val("#p-nome"), matricula: val("#p-mat") })); aviso("Cadastro atualizado e enviado ao porteiro."); await carregar();
+    });
+}
+
 /* ---------- tags e exclusão ---------- */
 function editarTag(id) { estado.editandoTag = id; desenhar(); }
 async function salvarTag(ev, id) {
@@ -756,8 +1420,8 @@ async function salvarTag(ev, id) {
   const uid = $("#nova-tag").value.trim().toUpperCase();
   if (!/^[0-9A-F]+$/.test(uid)) { $("#nova-tag").setAttribute("aria-invalid", "true"); return; }
   try {
-    await api(`api/pessoas/${id}/tags`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid }) });
-    aviso(`Tag ${uid} associada. A lista do porteiro já foi atualizada.`);
+    await api(`api/pessoas/${id}/tags`, json("POST", { uid }));
+    aviso(`Tag ${uid} associada. A política do porteiro já foi atualizada.`);
     estado.editandoTag = null; await carregar();
   } catch (e) { aviso(e.message, "erro"); }
 }
@@ -765,21 +1429,12 @@ async function removerTag(uid) {
   try { await api(`api/tags/${encodeURIComponent(uid)}`, { method: "DELETE" }); aviso(`Tag ${uid} removida.`); await carregar(); }
   catch (e) { aviso(e.message, "erro"); }
 }
-let excluirId = null;
 function pedirExclusao(id) {
   const p = estado.pessoas.find(x => x.id === id); if (!p) return;
-  excluirId = id;
-  $("#confirma-titulo").textContent = `Excluir ${p.nome}?`;
-  $("#confirma-txt").textContent = "A foto, o vetor biométrico e as tags serão apagados, e a pessoa sai do porteiro. O histórico de acessos fica, sem o nome. Não dá para desfazer.";
-  $("#confirma").showModal(); $("#confirma-nao").focus();
+  confirmar(`Excluir ${p.nome}?`, "A foto, o vetor biométrico e as tags serão apagados, e a pessoa sai do porteiro. O histórico de acessos fica, sem o nome. Não dá para desfazer.", async () => {
+    await api(`api/pessoas/${id}`, { method: "DELETE" }); aviso("Cadastro excluído e retirado do porteiro."); await carregar();
+  });
 }
-$("#confirma-nao").addEventListener("click", () => $("#confirma").close());
-$("#confirma-sim").addEventListener("click", async () => {
-  const b = $("#confirma-sim"); b.disabled = true;
-  try { await api(`api/pessoas/${excluirId}`, { method: "DELETE" }); aviso("Cadastro excluído e retirado do porteiro."); $("#confirma").close(); await carregar(); }
-  catch (e) { aviso(e.message, "erro"); }
-  b.disabled = false;
-});
 
 /* ---------- abrir porta ---------- */
 $("#abrir-porta").addEventListener("click", async () => {
@@ -885,7 +1540,7 @@ $("#forcar").addEventListener("click", () => { cad.forcar = true; $("#form").req
 
 $("#form").addEventListener("submit", async ev => {
   ev.preventDefault();
-  const nome = $("#nome").value.trim(), tag = $("#tag").value.trim();
+  const nome = $("#nome").value.trim(), tag = $("#tag").value.trim(), matricula = $("#matricula").value.trim();
   $("#erro-nome").hidden = !!nome; $("#nome").toggleAttribute("aria-invalid", !nome);
   if (!cad.foto) { mostrarErroFoto("Capture ou escolha uma foto do rosto."); return; }
   if (!nome || (tag && !/^[0-9A-F]+$/.test(tag)) || !$("#consentimento").checked) return;
@@ -894,6 +1549,7 @@ $("#form").addEventListener("submit", async ev => {
   const fd = new FormData();
   fd.set("nome", nome); fd.set("consentimento", "true"); fd.set("foto", cad.foto, "foto.jpg");
   if (tag) fd.set("tag", tag);
+  if (matricula) fd.set("matricula", matricula);
   if (cad.forcar) fd.set("forcar", "true");
   try {
     const d = await api("api/pessoas", { method: "POST", body: fd });
@@ -902,11 +1558,11 @@ $("#form").addEventListener("submit", async ev => {
     estado.destaque = d.id; location.hash = "#/pessoas"; await carregar();
     setTimeout(() => { estado.destaque = null; }, 3000);
   } catch (e) {
-    if (e.status === 409 && e.dados?.detail) {
+    if (e.status === 409 && e.dados?.detail?.similaridade != null) {
       const det = e.dados.detail;
       $("#duplicata-txt").textContent = `Esta pessoa ${det.mensagem} (similaridade ${decimal(det.similaridade, 2)}). Confira se não é um cadastro repetido antes de seguir.`;
       $("#duplicata").hidden = false;
-    } else if (e.status === 422) {
+    } else if (e.status === 422 && /rosto|imagem/.test(e.message)) {
       mostrarErroFoto(e.message.charAt(0).toUpperCase() + e.message.slice(1) + ".");
     } else {
       $("#erro-geral-txt").textContent = e.message === "Failed to fetch" ? "Sem conexão com a central. Tente de novo." : e.message;
@@ -917,10 +1573,11 @@ $("#form").addEventListener("submit", async ev => {
 });
 
 /* ---------- início ---------- */
+aplicarPerfil();
 rota();
 carregar();
 setInterval(() => carregar(false), 5000);
-setInterval(() => { if (estado.editandoTag == null) carregar(true); }, 30000);
+setInterval(() => { if (estado.editandoTag == null && !painel.open) carregar(true); }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) carregar(); });
 </script>
 </body>

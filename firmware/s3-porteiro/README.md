@@ -13,6 +13,65 @@ O S3 conecta no Wi-Fi e serve:
 
 Resultados: [marco 1](../../docs/resultados/marco1.md) · [marco 2](../../docs/resultados/marco2.md) · [marco 3](../../docs/resultados/marco3.md).
 
+## Sala de aula: regra de acesso no gateway (nov/2026)
+
+O S3 decide **quem entra e quando**, pela regra de [docs/sala-de-aula.md](../../docs/sala-de-aula.md): `livres`, exceções `bloquear`/`liberar`, feriado e horário da turma com tolerância. Vale para o rosto e para a tag RFID. A função de decisão é pura (`main/politica.cpp`) e tem teste de host com os casos do documento:
+
+```
+./test_host/rodar.sh      # c++ do sistema + cJSON do ESP-IDF; 35 casos
+```
+
+| Peça | Arquivo | O que faz |
+|---|---|---|
+| Relógio | `contexto.cpp` | SNTP (`pool.ntp.org`, `a.ntp.br`), fuso fixo UTC−3 (`TZ=<-03>3`). `relogio_ok` no `/api/status` |
+| Feriados (serviço web) | `contexto.cpp` | `esp_http_client` + bundle de certificados do ESP-IDF: GET na URL configurada (`{ano}` = ano corrente) no boot, depois do relógio, 1x por dia e quando a URL muda; em erro, nova tentativa a cada 10 min. A lista do ano fica na NVS (`contexto/feriados`) e vale offline |
+| Política | `contexto.cpp` | Último JSON válido de `porteiro/politica`, guardado em `/storage/politica.json` (FAT). Mensagem vazia ou inválida não apaga a anterior |
+| Rosto | `web_server.cpp` | Só abre se a regra liberar a pessoa reconhecida, pelo **id global** do servidor (`sinc.map`). Cadastro só local, sem id global, conta como `desconhecido` |
+| RFID | `lora_porta.cpp` | UID → pessoa pela tabela `tags` da política, mais a regra. `ABRIR` ou `NEGAR` pelo LoRa. O servidor só registra |
+| Modo da sala | `contexto.cpp` | Calculado a cada 5 s e quando a política ou os feriados mudam. Quadro `ENLACE_MODO` ao nó na mudança e a cada 60 s, sem ACK |
+| Sensor | `lora_porta.cpp` | Quadro `ENLACE_SENSOR` do nó → `porteiro/porta/sensor` com o `ts` do relógio do S3 |
+
+A resposta de `POST /api/consulta` traz `acesso` (`liberado`, `motivo`, `turma_id`, `turma`, `feriados_ok`, `modo`) e o mesmo `acesso` em cada rosto. A página mostra ao aluno a razão da recusa (por exemplo, "Fora do horário da sua turma", "Feriado: sala bloqueada").
+
+### Tópicos MQTT do S3
+
+| Tópico | Sentido | Retido | Observação |
+|---|---|---|---|
+| `porteiro/cadastros/+` | assina | sim | como antes |
+| `porteiro/porta/comando` | assina | não | `ABRIR` remoto do painel (retido é ignorado) |
+| `porteiro/politica` | assina | sim | até 16 KB; chega em fragmentos de 4 KB e é remontada |
+| `porteiro/contexto/config` | assina | sim | `{"feriados_url": "..."}`. Aceita `https://` (certificado validado) e **`http://`** (API simulada da central na rede local, sem TLS: só para o cenário de API alterada) |
+| `porteiro/contexto/feriados` | publica | sim | `{"ano","url","ok","consultado_em","latencia_ms","feriados":[{date,name}]}`; com `ok=false`, traz `erro`, `cache` e a lista em vigor (só datas). Republicado a cada conexão |
+| `porteiro/eventos` | publica | não | `metodo` `face` ou `rfid`, `ts`, `pessoa_id`, `nome`, `resultado`, `motivo`, `turma_id`, `uid`, `feriados_ok`, `modo` (face: mais `similaridade`, `num_pessoas`, `latencia_ms`) |
+| `porteiro/porta/status` | publica | sim | como antes, mais `modo` (calculado no S3) e `modo_porta` (o que o nó informou aplicar) |
+| `porteiro/porta/sensor` | publica | não | `{"ts","distancia_cm","presenca","aproximacoes","passagens","modo"}`; `distancia_cm` e `ts` vão `null` sem leitura ou sem relógio |
+| `porteiro/porteiro-s3/status` | publica | sim | como antes (LWT) |
+
+Saíram: `porteiro/rfid/leitura` (publicado), `porteiro/rfid/decisao` e `porteiro/rfid/autorizadas` (assinados). O arquivo `rfid.lst` da versão anterior é apagado no boot.
+
+### Motivos
+
+`livre`, `horario`, `excecao` (liberados); `aula_cancelada`, `feriado`, `fora_do_horario`, `sem_turma`, `desconhecido`, `sem_relogio`, `sem_politica` (negados). `sem_politica` é do firmware: nenhuma política recebida nem guardada, então só a regra 1 valeria, e sem a lista `livres` ninguém entra.
+
+### Falha segura
+
+| Situação | Comportamento |
+|---|---|
+| SNTP ainda não sincronizou | só `livres` entram (motivo `sem_relogio` para os demais); modo 2 |
+| Sem política nova (broker fora) | vale a última guardada no FAT |
+| Nenhuma política, nem guardada | ninguém entra (`sem_politica`); modo 2 |
+| API de feriados fora | vale a lista do ano na NVS; sem ela, nenhum dia é feriado e o evento leva `feriados_ok=false` |
+| Sem a rede do roteador (só o AP próprio) | sem SNTP: só os `livres` da política guardada entram, modo 2; sem MQTT, o `ABRIR` remoto não chega |
+
+Faixas: horário coberto de `inicio − antes` até `fim + depois`, fim exclusivo, com resolução de minuto (10:00–11:50 com 15/15 libera de 09:45:00 a 12:04:59). Exceções valem só no intervalo dado, sem tolerância; sem `inicio`/`fim`, o dia todo.
+
+**Por que a política fica no FAT e não na NVS:** a partição `nvs` tem 20 KB e já guarda os contadores do enlace e o Wi-Fi; uma política de 16 KB não cabe. Aumentar a NVS moveria a partição `storage` e apagaria os cadastros.
+
+### Kconfig novo
+
+- `PORTEIRO_FERIADOS_URL` (menu Porteiro): URL padrão, usada até chegar `porteiro/contexto/config`.
+- `CONFIG_LWIP_SNTP_MAX_SERVERS=2` (`sdkconfig.defaults`).
+
 ## Acesso pela rede
 
 - O S3 tenta a rede de `secrets.h` por 20 s.

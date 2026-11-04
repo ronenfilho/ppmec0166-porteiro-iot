@@ -9,15 +9,22 @@
 //   o nó estava fora, e é removido (reconciliação).
 // - Publica porteiro/porteiro-s3/status (retido, com LWT) e porteiro/eventos a cada acesso reconhecido ou desconhecido,
 //   no máximo um evento por pessoa a cada SINC_INTERVALO_EVENTO_S (a aba Porteiro consulta várias vezes por segundo).
-// - Ponte com o nó da porta (LoRa, etapa 4): assina porteiro/porta/comando ("ABRIR", decisão do servidor, p. ex. RFID)
+// - Ponte com o nó da porta (LoRa, etapa 4): assina porteiro/porta/comando ("ABRIR" remoto do painel)
 //   e repassa ao rádio; publica porteiro/porta/status (retido) com o estado que o nó informa pelo rádio.
-// - RFID: publica porteiro/rfid/leitura com o UID que o nó leu, recebe porteiro/rfid/decisao e guarda o retido
-//   porteiro/rfid/autorizadas em rfid.lst (FAT), para decidir sem o servidor.
+// - Sala de aula (docs/sala-de-aula.md): assina porteiro/politica e porteiro/contexto/config (retidos), entregues ao
+//   contexto (contexto.hpp). O RFID é decidido no S3 pela política; porteiro/eventos registra face e rfid com motivo,
+//   turma_id, uid e feriados_ok. Publica porteiro/porta/sensor (repasse do nó) e porteiro/contexto/feriados (retido).
 
+#include "contexto.hpp"
 #include "porteiro.hpp"
+#include <vector>
 
 void sinc_start();                                     // chamar depois que a rede (STA) conectou
-void sinc_publicar_consulta(const ConsultaResultado &r); // chamado pelo POST /api/consulta
+// Chamado pelo POST /api/consulta, com a decisão de cada rosto (mesma ordem de r.rostos).
+void sinc_publicar_consulta(const ConsultaResultado &r, const std::vector<Acesso> &acessos);
+// Evento de acesso em porteiro/eventos. metodo "face" (rosto e r preenchidos) ou "rfid" (uid preenchido).
+void sinc_publicar_evento(const char *metodo, const Acesso &a, const std::string &uid, const std::string &nome,
+                          const RostoResultado *rosto = nullptr, const ConsultaResultado *r = nullptr);
 bool sinc_conectado();
 int sinc_id_servidor(int id_local);                    // -1 se o cadastro é só local
 // Cadastro feito na página deste nó: publica em porteiro/cadastros/novo (nome, embedding, foto, id local). O servidor
@@ -27,7 +34,7 @@ void sinc_publicar_cadastro_local(int id_local, const std::string &nome, const f
                                   size_t len);
 // Estado do nó da porta (JSON pronto), retido em porteiro/porta/status. Ignorado sem conexão (a tarefa LoRa republica).
 void sinc_publicar_porta(const char *json);
-// UID lido no nó da porta (hexadecimal, maiúsculas): o servidor decide e responde em porteiro/rfid/decisao.
-void sinc_publicar_rfid(const std::string &uid);
-// A tag está na última lista de autorizadas recebida do servidor (guardada na flash; vale offline).
-bool sinc_tag_autorizada(const std::string &uid);
+// Medição do sensor de aproximação do nó (JSON pronto), em porteiro/porta/sensor. Ignorado sem conexão.
+void sinc_publicar_sensor(const char *json);
+// Publicação retida genérica (porteiro/contexto/feriados). Ignorada sem conexão: quem chama republica ao conectar.
+void sinc_publicar_retido(const char *topico, const char *txt);
