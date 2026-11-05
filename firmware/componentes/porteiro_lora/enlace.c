@@ -17,7 +17,7 @@ static mbedtls_gcm_context s_gcm;
 static uint8_t s_origem;
 static uint32_t s_contador;  /* próximo a enviar */
 static uint32_t s_reservado; /* limite já gravado na NVS */
-static uint32_t s_ultimo[3]; /* último aceito por origem (1 e 2) */
+static uint32_t s_ultimo[ENLACE_ORIGENS + 1]; /* último aceito por origem (1 a ENLACE_ORIGENS) */
 static bool s_pronto;
 
 static void nvs_gravar(const char *chave, uint32_t v)
@@ -77,11 +77,14 @@ esp_err_t enlace_iniciar(const uint8_t chave[16], uint8_t origem)
     s_contador = nvs_ler("tx") + 1;
     s_reservado = s_contador + ENLACE_BLOCO_CONTADOR;
     nvs_gravar("tx", s_reservado);
-    s_ultimo[1] = nvs_ler("rx1");
-    s_ultimo[2] = nvs_ler("rx2");
+    for (int o = 1; o <= ENLACE_ORIGENS; o++) {
+        char k[4] = {'r', 'x', (char)('0' + o), 0};
+        s_ultimo[o] = nvs_ler(k);
+    }
     s_pronto = true;
-    ESP_LOGI(TAG, "origem %u, contador %lu, ultimos aceitos: porteiro %lu, porta %lu", origem,
-             (unsigned long)s_contador, (unsigned long)s_ultimo[1], (unsigned long)s_ultimo[2]);
+    ESP_LOGI(TAG, "origem %u, contador %lu, ultimos aceitos: porteiro %lu, porta %lu, barreira %lu", origem,
+             (unsigned long)s_contador, (unsigned long)s_ultimo[1], (unsigned long)s_ultimo[2],
+             (unsigned long)s_ultimo[3]);
     return ESP_OK;
 }
 
@@ -120,7 +123,7 @@ bool enlace_ler(const uint8_t *quadro, size_t len, enlace_msg_t *m)
     m->origem = quadro[2];
     memcpy(&m->contador, quadro + 3, 4);
     m->len = len - CAB - TAG_LEN;
-    if (m->origem < 1 || m->origem > 2 || m->origem == s_origem) {
+    if (m->origem < 1 || m->origem > ENLACE_ORIGENS || m->origem == s_origem) {
         return false;
     }
     uint8_t n[12];
@@ -136,16 +139,17 @@ uint32_t enlace_proximo(void)
 
 uint32_t enlace_ultimo(uint8_t origem)
 {
-    return origem <= 2 ? s_ultimo[origem] : 0;
+    return origem <= ENLACE_ORIGENS ? s_ultimo[origem] : 0;
 }
 
 void enlace_aceitar(const enlace_msg_t *m, bool persistir)
 {
-    if (m->origem > 2 || m->contador <= s_ultimo[m->origem]) {
+    if (m->origem < 1 || m->origem > ENLACE_ORIGENS || m->contador <= s_ultimo[m->origem]) {
         return;
     }
     s_ultimo[m->origem] = m->contador;
     if (persistir) {
-        nvs_gravar(m->origem == 1 ? "rx1" : "rx2", m->contador);
+        char k[4] = {'r', 'x', (char)('0' + m->origem), 0};
+        nvs_gravar(k, m->contador);
     }
 }

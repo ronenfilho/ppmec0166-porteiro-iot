@@ -11,8 +11,11 @@ Assina:
                               feriados_ok, num_pessoas, latencia_ms, no, nome}; nome só é guardado quando não há
                               pessoa_id (cadastro que existe apenas no nó)
   porteiro/contexto/feriados  retido, publicado pelo S3 depois de consultar a API: {ano, url, ok, consultado_em, feriados}
-  porteiro/porta/sensor       {ts, distancia_cm, presenca, aproximacoes, passagens, modo} (HC-SR04 do nó da porta)
-  porteiro/+/status           {online, versao, ...} e LWT; porteiro/porta/status é o nó da porta, publicado pelo S3
+  porteiro/porta/sensor       barreira de laser (nó ESP32-C3), repassada pelo S3 a cada mudança e a cada 30 s:
+                              {ts (ou null sem relógio), estado: livre|cortado|falha, luz_mv, contraste_mv, cortes,
+                              ultimo_ms, uptime_s, rssi_dbm}.
+  porteiro/+/status           {online, versao, ...} e LWT; porteiro/porta/status é o nó da porta, publicado pelo S3,
+                              com `modo` e `passagens` (passagens pela porta aberta, contadas pela porta)
   porteiro/cadastros/novo     cadastro feito na página de um nó: {nome, emb, foto, id_local, consentimento, no}.
                               O servidor grava (origem "s3"), atribui o id global e republica o retido com origem_no e
                               id_local, para o nó só mapear o id em vez de cadastrar de novo
@@ -37,6 +40,7 @@ log = logging.getLogger("central.mqtt")
 TIPOS_NO = {"porteiro-s3": "s3", "porta": "porta-lora", "gateway": "gateway", "atuador": "c3", "porta-c3": "c3"}
 VERSAO_S3 = "mfn_s8_v1/esp-dl-3.3.13/s3"  # embedding calculado na própria placa
 SEM_LEITURA = 0xFFFF
+ESTADOS_BARREIRA = ("livre", "cortado", "falha")
 
 
 def payload_cadastro(pid, nome, vetor: bytes, versao, **extra):
@@ -226,9 +230,12 @@ class Ponte:
             if dist is not None and (dist >= SEM_LEITURA or dist < 0):
                 dist = None
             pres = d.get("presenca")
-            self.banco.registrar_leitura(_ts(d.get("ts")), dist,
-                                         None if pres is None else int(bool(pres)), _int(d.get("aproximacoes")),
-                                         _int(d.get("passagens")), _int(d.get("modo")))
+            estado = d.get("estado") if d.get("estado") in ESTADOS_BARREIRA else None
+            self.banco.registrar_leitura(
+                _ts(d.get("ts")), dist, None if pres is None else int(bool(pres)), _int(d.get("aproximacoes")),
+                _int(d.get("passagens")), _int(d.get("modo")), estado=estado, luz_mv=_int(d.get("luz_mv")),
+                contraste_mv=_int(d.get("contraste_mv")), cortes=_int(d.get("cortes")),
+                ultimo_ms=_int(d.get("ultimo_ms")), rssi_dbm=_int(d.get("rssi_dbm")))
         except Exception:
             log.exception("leitura do sensor inválida: %r", msg.payload[:200])
 
@@ -240,5 +247,10 @@ class Ponte:
             d = json.loads(msg.payload) if msg.payload else {"online": False}
         except ValueError:
             d = {"online": msg.payload.decode(errors="replace") == "online"}
+        if not isinstance(d, dict):
+            d = {"online": False}
+        for campo in ("passagens", "modo"):  # contadores da porta: inteiros ou nulos, nunca texto
+            if campo in d:
+                d[campo] = _int(d[campo])
         self.banco.atualizar_no(no, TIPOS_NO.get(no, "outro"), bool(d.get("online")), d.get("versao"),
                                 json.dumps(d, ensure_ascii=False))

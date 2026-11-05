@@ -1,0 +1,8 @@
+menu "Teste da barreira de laser"
+    config BARREIRA_LASER
+        int "GPIO do laser (KY-008, pino S)"
+        default 0
+    config BARREIRA_LDR_CANAL
+        int "Canal do ADC1 do LDR (KY-018, pino S); no C3 o canal N é o GPIO N"
+        default 1
+endmenu

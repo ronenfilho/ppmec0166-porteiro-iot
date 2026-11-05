@@ -429,16 +429,21 @@ esp_err_t get_status(httpd_req_t *req)
     cJSON_AddNumberToObject(rj, "decididas_localmente", l.rfid_locais);
     cJSON_AddStringToObject(rj, "ultimo_uid", l.rfid_ultimo_uid.c_str());
     cJSON_AddStringToObject(rj, "ultima_decisao", l.rfid_ultima_decisao.c_str());
-    cJSON *sj = cJSON_AddObjectToObject(lj, "sensor");
-    cJSON_AddNumberToObject(sj, "recebidos", l.sensor_recebidos);
-    if (l.sensor_distancia_cm >= 0) {
-        cJSON_AddNumberToObject(sj, "distancia_cm", l.sensor_distancia_cm);
+    cJSON *bj = cJSON_AddObjectToObject(lj, "barreira");
+    cJSON_AddNumberToObject(bj, "recebidos", l.barreira_recebidos);
+    static const char *const ESTADOS[] = {"livre", "cortado", "falha"};
+    if (l.barreira_estado >= 0 && l.barreira_estado <= 2) {
+        cJSON_AddStringToObject(bj, "estado", ESTADOS[l.barreira_estado]);
     } else {
-        cJSON_AddNullToObject(sj, "distancia_cm");
+        cJSON_AddNullToObject(bj, "estado");
     }
-    cJSON_AddBoolToObject(sj, "presenca", l.sensor_presenca);
-    cJSON_AddNumberToObject(sj, "aproximacoes", l.sensor_aproximacoes);
-    cJSON_AddNumberToObject(sj, "passagens", l.sensor_passagens);
+    cJSON_AddNumberToObject(bj, "luz_mv", l.barreira_luz_mv);
+    cJSON_AddNumberToObject(bj, "contraste_mv", l.barreira_contraste_mv);
+    cJSON_AddNumberToObject(bj, "cortes", l.barreira_cortes);
+    cJSON_AddNumberToObject(bj, "ultimo_ms", l.barreira_ultimo_ms);
+    cJSON_AddNumberToObject(bj, "rssi_dbm", l.barreira_rssi);
+    cJSON_AddNumberToObject(bj, "uptime_s", l.barreira_uptime_s);
+    cJSON_AddNumberToObject(pj, "passagens", l.porta_passagens);
     cJSON_AddNumberToObject(pj, "modo_aplicado", l.porta_modo);
     cJSON_AddNumberToObject(pj, "modos_enviados", l.modos_enviados);
     return enviar_json(req, j);

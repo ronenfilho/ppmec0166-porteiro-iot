@@ -50,7 +50,7 @@ A especificação e os contratos da sala de aula estão em [`docs/sala-de-aula.m
 | `excecoes` | turma_id, data, inicio, fim, tipo `liberar`/`bloquear`, motivo, criado_por |
 | `feriados` | data, nome, ano, url, consultado_em: cache do que o S3 publicou |
 | `feriados_simulados` | data, nome, tipo: a API simulada |
-| `leituras_sensor` | ts, distancia_cm (nulo = sem leitura), presenca, aproximacoes, passagens, modo |
+| `leituras_sensor` | ts; barreira de laser: estado (`livre`/`cortado`/`falha`), luz_mv, contraste_mv, cortes, ultimo_ms, rssi_dbm. `presenca` (1 = feixe cortado) e `aproximacoes` (= cortes) continuam preenchidas |
 | `eventos` | como antes, mais **motivo**, **turma_id**, **uid** e **feriados_ok**; `metodo` `face` ou `rfid` |
 | `contexto` | chave/valor: `politica_versao`, `politica_publicada`, `feriados_url`, `feriados_status` |
 
@@ -68,15 +68,16 @@ Login HTTP Basic em tudo, menos `/api/saude` e `GET /api/simulada/feriados/{ano}
 | `PUT /api/turmas/{id}/horarios` | Substitui os horários semanais |
 | `GET /api/turmas/{id}/alunos`, `DELETE /api/turmas/{id}/alunos/{matricula}` | Alunos, com `tem_rosto` e `tem_tag` |
 | `POST /api/turmas/{id}/alunos/sigaa` | Upload do CSV (`arquivo`, `substituir`); devolve o relatório |
+| `POST /api/turmas/{id}/alunos` (C) | Vincula uma pessoa cadastrada sem CSV: `{pessoa_id, matricula?}`. Usa a matrícula da pessoa (409 se o corpo trouxer outra); sem matrícula, grava a do corpo (409 se já for de outra pessoa) ou gera a interna `P<id com 4 dígitos>` (ex. `P0007`). 201 com o aluno como no `GET`; 200 com `ja_estava: true` se ela já estava na turma |
 | `GET /api/excecoes`, `POST /api/turmas/{id}/excecoes`, `DELETE /api/excecoes/{id}` | Exceções (a partir de hoje; `?todas=true` para o histórico) |
 | `GET /api/feriados` | Próximos feriados do cache, URL atual e estado da última consulta do S3 |
 | `GET /api/contexto`, `PUT /api/contexto` (C) | `feriados_url`; o PUT publica `porteiro/contexto/config` |
 | `GET /api/simulada/feriados/{ano}` | **Sem login.** API simulada, formato BrasilAPI `[{date, name, type}]` |
 | `GET/POST /api/simulada/feriados`, `DELETE /api/simulada/feriados/{data}`, `POST /api/simulada/feriados/copiar` (C) | Edita a simulada; `copiar` semeia com o cache real |
 | `GET /api/politica`, `POST /api/politica/publicar` (C) | Política atual; republica com versão nova |
-| `GET /api/sala/agora` | Modo da sala (1 aula em andamento, 0 fechada) e o motivo por turma, próxima aula, porteiro online, última leitura do sensor |
+| `GET /api/sala/agora` | Modo da sala (1 aula em andamento, 0 fechada) e o motivo por turma, próxima aula, porteiro online, última leitura da barreira, `porta` (`modo` e `passagens` do status da porta) |
 | `GET /api/eventos` | Acessos (professor: só das turmas dele) |
-| `GET /api/sensor`, `GET /api/nos`, `POST /api/porta/abrir` (C) | Leituras do HC-SR04, nós, ABRIR remoto |
+| `GET /api/sensor`, `GET /api/nos`, `POST /api/porta/abrir` (C) | Leituras da barreira de laser, nós, ABRIR remoto |
 
 ### Carga de alunos do SIGAA
 
@@ -92,6 +93,7 @@ O SIGAA não tem API pública, então o professor exporta a lista de participant
 - **Relatório:** `novos`, `atualizados`, `sem_alteracao`, `ignorados` (linha e motivo), `ausentes_no_arquivo`, `sem_rosto` e `sem_tag`.
 - Exemplo: [`tests/sigaa_exemplo.csv`](tests/sigaa_exemplo.csv) (Latin-1, `;`, com título).
 - O aluno entra quando existe uma pessoa com a **mesma matrícula** (cadastro de rosto pela coordenação). A tag é opcional e fica ligada à pessoa.
+- Sem CSV, a coordenação também vincula uma pessoa já cadastrada direto no painel: "Adicionar pessoa" na tela da turma ou "Turmas" na lista de Pessoas (`POST /api/turmas/{id}/alunos`).
 
 ### Contrato MQTT implementado em `mqtt.py`
 
@@ -103,8 +105,8 @@ O SIGAA não tem API pública, então o professor exporta a lista de participant
 | `porteiro/contexto/config` | central → S3 | sim | `{"feriados_url": "…/{ano}"}` |
 | `porteiro/contexto/feriados` | S3 → central | sim | Consulta do S3. Com `ok=true`, substitui o cache do ano; com `ok=false`, mantém o cache e registra a falha |
 | `porteiro/eventos` | S3 → central | não | Rosto **e** RFID, com `motivo`, `turma_id`, `uid` e `feriados_ok`. A central só registra. Sem relógio no S3 (ts < 2020), vale a hora da central |
-| `porteiro/porta/sensor` | S3 → central | não | Grava em `leituras_sensor`; `distancia_cm = 65535` vira nulo |
-| `porteiro/+/status` | nós → central | sim | Estado dos nós (o da porta agora traz `modo`) |
+| `porteiro/porta/sensor` | S3 → central | não | Barreira de laser (ESP32-C3), repassada pelo S3 a cada mudança do feixe e a cada 30 s: `{ts, estado, luz_mv, contraste_mv, cortes, ultimo_ms, uptime_s, rssi_dbm}`, `estado` = `livre`, `cortado` ou `falha`. Grava em `leituras_sensor`; campos ausentes ou nulos ficam nulos, `ts` nulo vale a hora da central. |
+| `porteiro/+/status` | nós → central | sim | Estado dos nós (o da porta traz `modo` e `passagens`, as passagens pela porta aberta contadas pela porta) |
 | `porteiro/porta/comando` | central → S3 | não | `ABRIR`, só pelo botão do painel |
 
 - **Decisão de RFID saiu da central:** o S3 decide pela política (campo `tags`).
@@ -175,7 +177,7 @@ cd servidor && uv venv .venv && uv pip install -r requirements-dev.txt   # uma v
   - formato da política do contrato, versão crescente e retida, limite de 16 KB, publicação a cada mudança;
   - regra de referência (livre, horário ±15, exceções, feriado, aula cancelada, prioridade de motivos, sem relógio) e status da sala;
   - exceções, cache de feriados vindo do S3, API simulada (no app e no listener da LAN) e troca de URL;
-  - eventos com motivo/`uid`/`feriados_ok`, leituras do sensor e migração de um banco antigo.
+  - eventos com motivo/`uid`/`feriados_ok`, leituras da barreira de laser (payload completo, sem estado e com campos nulos), status da porta com `passagens` e migração de um banco antigo.
 - `tests/test_central.py` exige o LFW em `../dados/lfw` e cobre cadastro, duplicata, exclusão em cascata e a ponte MQTT.
 
 ## `grafana/`: dashboard de acessos (etapa 3)
@@ -198,8 +200,9 @@ Grafana 11.6 em Docker no servidor (`porteiro-grafana`, `--restart unless-stoppe
 | Negados e desconhecidos por dia | Rostos desconhecidos e tags negadas |
 | Acessos negados por motivo | Barras por dia com o motivo informado pelo S3 (fora do horário, feriado, aula cancelada, sem turma, desconhecido, sem relógio) |
 | Acessos por turma | Liberados no horário, por exceção, negados, negados em feriado e alunos distintos que entraram |
-| Sensor da porta: distância e presença | Distância do HC-SR04 (cm) e presença (0/1) ao longo do tempo |
-| Aproximações e passagens por hora | `MAX − MIN` dos contadores do nó em cada hora (os contadores são acumulados desde o boot do nó) |
+| Barreira de laser: estado do feixe | Linha do tempo do feixe: livre, alguém na porta (cortado) ou falha |
+| Barreira de laser: contraste | `contraste_mv` ao longo do tempo, com o limiar de 230 mV |
+| Cortes do feixe por hora | `MAX − MIN` do contador de cortes em cada hora (acumulado desde o boot da barreira) |
 
 O período vem das variáveis globais `${__from:date:seconds}` e `${__to:date:seconds}`. A macro `$__unixEpochFrom()` do plugin não é expandida no backend.
 

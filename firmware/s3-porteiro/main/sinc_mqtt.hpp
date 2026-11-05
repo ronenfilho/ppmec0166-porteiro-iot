@@ -13,7 +13,7 @@
 //   e repassa ao rádio; publica porteiro/porta/status (retido) com o estado que o nó informa pelo rádio.
 // - Sala de aula (docs/sala-de-aula.md): assina porteiro/politica e porteiro/contexto/config (retidos), entregues ao
 //   contexto (contexto.hpp). O RFID é decidido no S3 pela política; porteiro/eventos registra face e rfid com motivo,
-//   turma_id, uid e feriados_ok. Publica porteiro/porta/sensor (repasse do nó) e porteiro/contexto/feriados (retido).
+//   turma_id, uid e feriados_ok. Publica porteiro/porta/sensor (repasse da barreira de laser) e porteiro/contexto/feriados (retido).
 
 #include "contexto.hpp"
 #include "porteiro.hpp"
@@ -34,7 +34,7 @@ void sinc_publicar_cadastro_local(int id_local, const std::string &nome, const f
                                   size_t len);
 // Estado do nó da porta (JSON pronto), retido em porteiro/porta/status. Ignorado sem conexão (a tarefa LoRa republica).
 void sinc_publicar_porta(const char *json);
-// Medição do sensor de aproximação do nó (JSON pronto), em porteiro/porta/sensor. Ignorado sem conexão.
+// Estado da barreira de laser (JSON pronto), em porteiro/porta/sensor. Ignorado sem conexão.
 void sinc_publicar_sensor(const char *json);
 // Publicação retida genérica (porteiro/contexto/feriados). Ignorada sem conexão: quem chama republica ao conectar.
 void sinc_publicar_retido(const char *topico, const char *txt);

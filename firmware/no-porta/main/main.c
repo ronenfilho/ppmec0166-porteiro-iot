@@ -5,9 +5,13 @@
    autenticados com AES-128-GCM e só um contador novo aciona a porta (componentes/porteiro_lora/enlace.h): um ABRIR
    gravado e retransmitido depois é recusado, inclusive após reiniciar esta placa.
 
-   Borda (nov/2026): mede a distância de quem chega com um HC-SR04 e decide localmente (docs/sala-de-aula.md): indica
-   pelo LED e pelo buzzer o modo da sala (ENLACE_MODO) a quem se aproxima, tranca 1 s depois da passagem sem esperar o
-   tempo total, entra em modo seguro sem o porteiro e informa as medições ao porteiro (ENLACE_SENSOR). */
+   Borda (nov/2026): recebe do nó da barreira (ESP32-C3, laser + LDR no batente) o estado do feixe por LoRa e decide
+   localmente (docs/sala-de-aula.md): indica pelo LED e pelo buzzer o modo da sala (ENLACE_MODO) a quem corta o feixe,
+   tranca 1 s depois da passagem sem esperar o tempo total e entra em modo seguro sem o porteiro. As passagens e o modo
+   aplicado vão no STATUS.
+
+   Cada tipo de quadro só vale da sua origem: ABRIR, NEGAR e MODO só do porteiro; BARREIRA só da barreira. Os três nós
+   têm a mesma chave, então sem essa checagem o nó da barreira poderia abrir a porta. */
 
 #include <stdio.h>
 #include <string.h>
@@ -18,7 +22,6 @@
 #include "esp_log.h"
 #include "esp_random.h"
 #include "esp_timer.h"
-#include "hcsr04.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
@@ -42,23 +45,21 @@ static int64_t s_proximo_bipe_us;
 /* Borda: medição e decisões locais */
 #define SEM_PORTEIRO_US (CONFIG_PORTA_SEM_PORTEIRO_S * 1000000LL)
 #define MODO_VALIDADE_US (3 * 60 * 1000000LL) /* o porteiro reenvia o modo a cada 60 s; 3 perdidos = sem modo */
-static bool s_sensor_ok;              /* HC-SR04 respondendo (a maioria dos 5 últimos disparos teve eco) */
-static bool s_sensor_avaliado;        /* já houve a primeira mediana (para registrar a ausência do sensor no boot) */
-static uint16_t s_distancia_cm = ENLACE_SENSOR_SEM_LEITURA;
-static bool s_presenca;
-static int s_seguidas;                /* leituras seguidas do lado oposto ao estado atual da presença */
+#define SEM_BARREIRA_US (CONFIG_PORTA_SEM_BARREIRA_S * 1000000LL)
+static bool s_barreira_ok;            /* barreira no ar e com o feixe funcionando (não em falha) */
+static int64_t s_barreira_us;         /* último quadro BARREIRA aceito */
+static bool s_presenca;               /* feixe cortado: alguém na porta */
 static int64_t s_presenca_desde_us;
 static bool s_presenca_longa;         /* presença > 30 s sem ABRIR já informada */
-static uint16_t s_aproximacoes, s_passagens;
+static uint16_t s_passagens;
 static bool s_presenca_na_abertura;   /* alguém esteve em frente à porta enquanto ela estava aberta */
 static bool s_passagem_contada;
 static uint8_t s_modo_sala = ENLACE_MODO_SEGURO; /* até chegar o primeiro ENLACE_MODO: falha segura */
 static int64_t s_modo_us;             /* quando chegou o último ENLACE_MODO */
 static int64_t s_porteiro_us;         /* último quadro autenticado e novo do porteiro */
 static bool s_seguro_local;           /* sem o porteiro há CONFIG_PORTA_SEM_PORTEIRO_S */
-static bool s_sensor_pendente;
-static int64_t s_sensor_apos_us;      /* envio do SENSOR adiado até aqui (sorteio contra colisões) */
-static int64_t s_radio_livre_us;      /* antes disso o porteiro pode estar transmitindo: o SENSOR espera */
+
+static void barreira_recebida(const enlace_barreira_t *b, int64_t agora);
 
 static void saida(int pino, int nivel)
 {
@@ -142,6 +143,11 @@ static void enviar(uint8_t tipo, const void *dados, size_t len)
     sx1276_receber();
 }
 
+static uint8_t modo_aplicado(void)
+{
+    return s_seguro_local ? ENLACE_MODO_SEGURO : s_modo_sala;
+}
+
 static void enviar_status(void)
 {
     enlace_status_t st = {
@@ -149,39 +155,10 @@ static void enviar_status(void)
         .rssi_dbm = s_rssi_porteiro,
         .aberturas = s_aberturas,
         .uptime_s = (uint32_t)(esp_timer_get_time() / 1000000),
-    };
-    enviar(ENLACE_STATUS, &st, sizeof(st));
-}
-
-static uint8_t modo_aplicado(void)
-{
-    return s_seguro_local ? ENLACE_MODO_SEGURO : s_modo_sala;
-}
-
-/* Envia a medição ao porteiro (enlace_sensor_t). Fica pendente até o rádio estar livre: ver laço principal. */
-static void enviar_sensor(void)
-{
-    enlace_sensor_t sn = {
-        .distancia_cm = s_distancia_cm,
-        .presenca = s_presenca,
-        .aproximacoes = s_aproximacoes,
         .passagens = s_passagens,
         .modo = modo_aplicado(),
     };
-    enviar(ENLACE_SENSOR, &sn, sizeof(sn));
-    s_sensor_pendente = false;
-    char dist[12];
-    snprintf(dist, sizeof(dist), s_distancia_cm == ENLACE_SENSOR_SEM_LEITURA ? "sem leitura" : "%u cm", s_distancia_cm);
-    ESP_LOGI(TAG, "SENSOR: %s, presenca %u, aproximacoes %u, passagens %u, modo %u", dist, sn.presenca,
-             sn.aproximacoes, sn.passagens, sn.modo);
-}
-
-static void agendar_sensor(int64_t agora, int atraso_ms)
-{
-    if (!s_sensor_pendente) {
-        s_sensor_pendente = true;
-        s_sensor_apos_us = agora + (atraso_ms + (int)(esp_random() % 200)) * 1000LL;
-    }
+    enviar(ENLACE_STATUS, &st, sizeof(st));
 }
 
 static void ack(uint32_t contador, enlace_ack_t resultado)
@@ -211,9 +188,22 @@ static void tratar(const uint8_t *buf, const sx1276_rx_info_t *info)
         ESP_LOGW(TAG, "quadro de %u B recusado (autenticacao, RSSI %d dBm)", (unsigned)info->len, info->rssi_dbm);
         return;
     }
-    s_rssi_porteiro = info->rssi_dbm;
     int64_t agora = esp_timer_get_time();
-    s_radio_livre_us = agora + 300 * 1000LL; /* o porteiro pode mandar outro quadro logo em seguida */
+    if (m.origem == ENLACE_ORIGEM_BARREIRA) {
+        if (m.tipo == ENLACE_BARREIRA && m.len >= sizeof(enlace_barreira_t) && m.contador > enlace_ultimo(m.origem)) {
+            enlace_aceitar(&m, false); /* estado do feixe: um quadro velho repetido não muda nada que importe */
+            enlace_barreira_t b;
+            memcpy(&b, m.dados, sizeof(b));
+            barreira_recebida(&b, agora);
+        } else if (m.tipo != ENLACE_BARREIRA) {
+            ESP_LOGW(TAG, "tipo %u da barreira recusado: a barreira so envia BARREIRA", m.tipo);
+        }
+        return;
+    }
+    if (m.origem != ENLACE_ORIGEM_PORTEIRO) {
+        return;
+    }
+    s_rssi_porteiro = info->rssi_dbm;
     if (m.contador >= enlace_ultimo(m.origem)) {
         s_porteiro_us = agora; /* quadro novo (ou a retransmissão do último ABRIR): o porteiro está no ar */
     }
@@ -249,14 +239,12 @@ static void tratar(const uint8_t *buf, const sx1276_rx_info_t *info)
     if (m.contador > ultimo && !eco_recente(&m)) {
         /* não aceita o contador: o porteiro remonta com o eco novo (o próprio ACK leva o contador atual da porta) */
         ack(m.contador, ENLACE_ACK_ECO_ANTIGO);
-        s_radio_livre_us = esp_timer_get_time() + 1000 * 1000LL; /* o porteiro remonta o ABRIR em seguida */
         ESP_LOGW(TAG, "ABRIR #%lu recusado: eco antigo (sem prova de recencia), possivel comando retido",
                  (unsigned long)m.contador);
     } else if (m.contador > ultimo) {
         enlace_aceitar(&m, true); /* grava antes de acionar: mesmo se reiniciar agora, não aciona de novo */
         porta(true);
         ack(m.contador, ENLACE_ACK_ACIONOU);
-        s_radio_livre_us = esp_timer_get_time() + 1000 * 1000LL; /* se o ACK se perder, o porteiro retransmite */
         ESP_LOGI(TAG, "ABRIR #%lu (motivo %u): porta aberta por %d ms (RSSI %d dBm, SNR %.1f dB)",
                  (unsigned long)m.contador, m.len ? m.dados[0] : 0, CONFIG_PORTA_TEMPO_ABERTA_MS, info->rssi_dbm,
                  info->snr_db);
@@ -298,42 +286,20 @@ static void consultar_rfid(void)
     saida(CONFIG_PORTA_PIN_BUZZER, 1);
     s_buzzer_ate_us = agora + 60 * 1000LL;
     enviar(ENLACE_RFID, uid, n);
-    s_radio_livre_us = esp_timer_get_time() + 3000 * 1000LL; /* a decisão (ABRIR ou NEGAR) chega em até ~2,7 s */
 }
 
-/* Nova distância (mediana de 5 disparos, a cada 200 ms): presença, aproximação e passagem. */
-static void nova_distancia(int cm, int64_t agora)
+/* Presença na porta vinda da barreira: feixe cortado = alguém na porta; cortado e depois livre com a porta aberta =
+   passagem, e a porta tranca CONFIG_PORTA_PASSAGEM_TRANCA_MS depois. Em falha, a presença cai e não conta passagem. */
+static void definir_presenca(bool presente, bool contar_passagem, int64_t agora)
 {
-    bool ok = cm >= 0;
-    if (ok != s_sensor_ok || !s_sensor_avaliado) {
-        s_sensor_ok = ok;
-        s_sensor_avaliado = true;
-        if (ok) {
-            ESP_LOGI(TAG, "HC-SR04 respondendo (%d cm): decisoes por presenca ligadas", cm);
-        } else {
-            ESP_LOGW(TAG, "HC-SR04 sem eco (disparos %lu, sem eco %lu): decisoes por presenca desligadas",
-                     (unsigned long)hcsr04_estat.disparos, (unsigned long)hcsr04_estat.sem_eco);
-        }
-        agendar_sensor(agora, 0);
-    }
-    s_distancia_cm = ok ? (uint16_t)cm : ENLACE_SENSOR_SEM_LEITURA;
-
-    bool perto = ok && cm < CONFIG_PORTA_PRESENCA_CM; /* sem leitura conta como ausência */
-    s_seguidas = (perto != s_presenca) ? s_seguidas + 1 : 0;
-    if (s_seguidas < 2 && ok) {
-        return; /* duas leituras seguidas para mudar; sem leitura, a presença cai na hora */
-    }
-    if (perto == s_presenca) {
+    if (presente == s_presenca) {
         return;
     }
-    s_seguidas = 0;
-    s_presenca = perto;
-    agendar_sensor(agora, 0);
-    if (perto) {
-        s_aproximacoes++;
+    s_presenca = presente;
+    if (presente) {
         s_presenca_desde_us = agora;
         s_presenca_longa = false;
-        ESP_LOGI(TAG, "aproximacao #%u a %d cm (modo %u)", s_aproximacoes, cm, modo_aplicado());
+        ESP_LOGI(TAG, "feixe cortado: alguem na porta (modo %u)", modo_aplicado());
         if (s_aberta) {
             s_presenca_na_abertura = true;
         } else if (modo_aplicado() == ENLACE_MODO_FECHADA && !s_buzzer_ate_us) {
@@ -342,8 +308,7 @@ static void nova_distancia(int cm, int64_t agora)
         }
         return;
     }
-    ESP_LOGI(TAG, "presenca encerrada (%s)", ok ? "saiu do alcance" : "sensor sem leitura");
-    if (ok && s_aberta && s_presenca_na_abertura && !s_passagem_contada) {
+    if (contar_passagem && s_aberta && s_presenca_na_abertura && !s_passagem_contada) {
         s_passagem_contada = true;
         s_passagens++;
         int64_t tranca = agora + CONFIG_PORTA_PASSAGEM_TRANCA_MS * 1000LL;
@@ -351,6 +316,32 @@ static void nova_distancia(int cm, int64_t agora)
             s_fecha_us = tranca;
         }
         ESP_LOGI(TAG, "passagem #%u: porta tranca em %d ms", s_passagens, CONFIG_PORTA_PASSAGEM_TRANCA_MS);
+    }
+}
+
+static void barreira_recebida(const enlace_barreira_t *b, int64_t agora)
+{
+    bool ok = b->estado != ENLACE_FEIXE_FALHA;
+    if (ok != s_barreira_ok || !s_barreira_us) {
+        if (ok) {
+            ESP_LOGI(TAG, "barreira funcionando (contraste %u mV): decisoes por presenca ligadas", b->contraste_mv);
+        } else {
+            ESP_LOGW(TAG, "barreira em falha (laser desalinhado ou obstruido): decisoes por presenca desligadas");
+        }
+    }
+    s_barreira_ok = ok;
+    s_barreira_us = agora;
+    definir_presenca(b->estado == ENLACE_FEIXE_CORTADO, ok, agora);
+}
+
+/* Sem quadro da barreira por CONFIG_PORTA_SEM_BARREIRA_S: as decisões por presença ficam desligadas. */
+static void conferir_barreira(int64_t agora)
+{
+    if (s_barreira_ok && agora - s_barreira_us > SEM_BARREIRA_US) {
+        s_barreira_ok = false;
+        ESP_LOGW(TAG, "nenhum quadro da barreira ha %d s: decisoes por presenca desligadas",
+                 CONFIG_PORTA_SEM_BARREIRA_S);
+        definir_presenca(false, false, agora);
     }
 }
 
@@ -396,7 +387,6 @@ static void conferir_porteiro(int64_t agora)
     } else {
         ESP_LOGI(TAG, "porteiro de volta: fim do modo seguro");
     }
-    agendar_sensor(agora, 0);
 }
 
 void app_main(void)
@@ -446,20 +436,8 @@ void app_main(void)
         }
     }
 
-    if (CONFIG_PORTA_PIN_HCSR04_TRIG >= 0 && CONFIG_PORTA_PIN_HCSR04_ECHO >= 0) {
-        esp_err_t e = hcsr04_iniciar(CONFIG_PORTA_PIN_HCSR04_TRIG, CONFIG_PORTA_PIN_HCSR04_ECHO);
-        if (e == ESP_OK) {
-            ESP_LOGI(TAG, "HC-SR04: TRIG %d, ECHO %d, presenca abaixo de %d cm", CONFIG_PORTA_PIN_HCSR04_TRIG,
-                     CONFIG_PORTA_PIN_HCSR04_ECHO, CONFIG_PORTA_PRESENCA_CM);
-        } else {
-            ESP_LOGE(TAG, "HC-SR04: falha ao configurar os pinos (%s)", esp_err_to_name(e));
-        }
-    }
-
     sx1276_receber();
     enviar_status();
-    agendar_sensor(esp_timer_get_time(), 500);
-    int64_t proximo_sensor = 0; /* SENSOR periódico enquanto houver presença */
     int64_t proximo_status = esp_timer_get_time() + CONFIG_PORTA_INTERVALO_STATUS_MS * 1000LL;
     int64_t proxima_tag = 0;
     while (true) {
@@ -469,22 +447,11 @@ void app_main(void)
             tratar(buf, &info);
         }
         int64_t agora = esp_timer_get_time();
-        int cm;
-        if (hcsr04_amostrar(agora, &cm)) {
-            nova_distancia(cm, agora);
-        }
         conferir_porteiro(agora);
+        conferir_barreira(agora);
         if (s_presenca && !s_presenca_longa && !s_aberta && agora - s_presenca_desde_us > 30 * 1000000LL) {
-            s_presenca_longa = true; /* só informa: o porteiro publica, nada é acionado */
-            ESP_LOGW(TAG, "presenca ha mais de 30 s sem ABRIR (%u cm)", s_distancia_cm);
-            agendar_sensor(agora, 0);
-        }
-        if (s_presenca && agora >= proximo_sensor) {
-            agendar_sensor(agora, 0);
-        }
-        if (s_sensor_pendente && agora >= s_sensor_apos_us && agora >= s_radio_livre_us) {
-            enviar_sensor();
-            proximo_sensor = agora + CONFIG_PORTA_INTERVALO_SENSOR_MS * 1000LL;
+            s_presenca_longa = true; /* só registra: nada é acionado */
+            ESP_LOGW(TAG, "feixe cortado ha mais de 30 s sem ABRIR");
         }
         atualizar_leds(agora);
         if (s_servo_solta_us && agora >= s_servo_solta_us) {
@@ -521,13 +488,9 @@ void app_main(void)
             ESP_LOGI(TAG, "porta fechada");
             enviar_status(); /* o porteiro e o servidor veem a porta fechar sem esperar o próximo STATUS */
             proximo_status = agora + CONFIG_PORTA_INTERVALO_STATUS_MS * 1000LL;
-            agendar_sensor(agora, 400); /* passagens e contadores atualizados; depois do STATUS, sem colar nele */
         }
         if (agora >= proximo_status) {
             enviar_status();
-            if (!s_presenca) {
-                agendar_sensor(agora, 400); /* sem presença, o SENSOR vai no ritmo do STATUS */
-            }
             /* sorteio de até 2 s: evita coincidir sempre com transmissões do porteiro */
             proximo_status = agora + (CONFIG_PORTA_INTERVALO_STATUS_MS + esp_random() % 2000) * 1000LL;
         }

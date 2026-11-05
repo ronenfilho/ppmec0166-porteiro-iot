@@ -830,8 +830,8 @@
     },
     {
       "id": 16,
-      "title": "Sensor da porta: distância e presença",
-      "type": "timeseries",
+      "title": "Barreira de laser: estado do feixe",
+      "type": "state-timeline",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "porteiro-sqlite"
@@ -839,10 +839,10 @@
       "gridPos": {
         "x": 0,
         "y": 48,
-        "w": 12,
-        "h": 9
+        "w": 24,
+        "h": 6
       },
-      "description": "HC-SR04 do nó da porta (porteiro/porta/sensor). Distância em cm (vazio = sem leitura) e presença (0/1, eixo da direita).",
+      "description": "Barreira de laser da porta (ESP32-C3, porteiro/porta/sensor): livre, cortado (alguém na porta) ou falha (cortado por mais de 10 s: laser desalinhado, apagado ou obstruído). Um quadro a cada mudança e a cada 30 s.",
       "targets": [
         {
           "refId": "A",
@@ -850,8 +850,96 @@
             "type": "frser-sqlite-datasource",
             "uid": "porteiro-sqlite"
           },
-          "queryText": "SELECT CAST(l.ts AS INTEGER) AS time, l.distancia_cm AS distancia_cm, l.presenca AS presenca FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} ORDER BY 1",
-          "rawQueryText": "SELECT CAST(l.ts AS INTEGER) AS time, l.distancia_cm AS distancia_cm, l.presenca AS presenca FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} ORDER BY 1",
+          "queryText": "SELECT CAST(l.ts AS INTEGER) AS time, CASE l.estado WHEN 'livre' THEN 0 WHEN 'cortado' THEN 1 WHEN 'falha' THEN 2 END AS feixe FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND l.estado IS NOT NULL ORDER BY 1",
+          "rawQueryText": "SELECT CAST(l.ts AS INTEGER) AS time, CASE l.estado WHEN 'livre' THEN 0 WHEN 'cortado' THEN 1 WHEN 'falha' THEN 2 END AS feixe FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND l.estado IS NOT NULL ORDER BY 1",
+          "queryType": "time series",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Feixe livre",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Alguém na porta",
+                  "color": "orange",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Falha",
+                  "color": "red",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "left",
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "title": "Barreira de laser: contraste",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "porteiro-sqlite"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 12,
+        "h": 9
+      },
+      "description": "Contraste do LDR (tensão com o laser desligado − ligado, em mV). Acima de 230 mV o feixe está livre; abaixo, cortado. Medido na bancada: livre 326–495 mV, cortado −19 a 142 mV.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "porteiro-sqlite"
+          },
+          "queryText": "SELECT CAST(l.ts AS INTEGER) AS time, l.contraste_mv AS contraste_mv FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND l.contraste_mv IS NOT NULL ORDER BY 1",
+          "rawQueryText": "SELECT CAST(l.ts AS INTEGER) AS time, l.contraste_mv AS contraste_mv FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} AND l.contraste_mv IS NOT NULL ORDER BY 1",
           "queryType": "time series",
           "timeColumns": [
             "time"
@@ -865,59 +953,28 @@
             "lineWidth": 1,
             "fillOpacity": 10,
             "showPoints": "auto",
-            "spanNulls": false
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
           },
-          "unit": "short"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "distancia_cm"
-            },
-            "properties": [
+          "unit": "mvolt",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
               {
-                "id": "unit",
-                "value": "lengthcm"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "presenca"
-            },
-            "properties": [
-              {
-                "id": "custom.axisPlacement",
-                "value": "right"
+                "color": "red",
+                "value": null
               },
               {
-                "id": "custom.drawStyle",
-                "value": "line"
-              },
-              {
-                "id": "custom.lineInterpolation",
-                "value": "stepAfter"
-              },
-              {
-                "id": "min",
-                "value": 0
-              },
-              {
-                "id": "max",
-                "value": 1
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
+                "color": "green",
+                "value": 230
               }
             ]
           }
-        ]
+        },
+        "overrides": []
       },
       "options": {
         "legend": {
@@ -927,8 +984,8 @@
       }
     },
     {
-      "id": 17,
-      "title": "Aproximações e passagens por hora",
+      "id": 18,
+      "title": "Cortes do feixe por hora",
       "type": "timeseries",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -936,11 +993,11 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 48,
+        "y": 54,
         "w": 12,
         "h": 9
       },
-      "description": "Os contadores do nó são acumulados desde o boot: a hora mostra MAX − MIN da janela (um reinício do nó no meio da hora subestima o valor).",
+      "description": "O contador de cortes da barreira é acumulado desde o boot: a hora mostra MAX − MIN da janela (um reinício da barreira no meio da hora subestima o valor).",
       "targets": [
         {
           "refId": "A",
@@ -948,8 +1005,8 @@
             "type": "frser-sqlite-datasource",
             "uid": "porteiro-sqlite"
           },
-          "queryText": "SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00:00', l.ts, 'unixepoch')) AS INTEGER) AS time, MAX(l.aproximacoes) - MIN(l.aproximacoes) AS aproximacoes, MAX(l.passagens) - MIN(l.passagens) AS passagens FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY 1",
-          "rawQueryText": "SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00:00', l.ts, 'unixepoch')) AS INTEGER) AS time, MAX(l.aproximacoes) - MIN(l.aproximacoes) AS aproximacoes, MAX(l.passagens) - MIN(l.passagens) AS passagens FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY 1",
+          "queryText": "SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00:00', l.ts, 'unixepoch')) AS INTEGER) AS time, MAX(coalesce(l.cortes, l.aproximacoes)) - MIN(coalesce(l.cortes, l.aproximacoes)) AS cortes FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY 1",
+          "rawQueryText": "SELECT CAST(strftime('%s', strftime('%Y-%m-%d %H:00:00', l.ts, 'unixepoch')) AS INTEGER) AS time, MAX(coalesce(l.cortes, l.aproximacoes)) - MIN(coalesce(l.cortes, l.aproximacoes)) AS cortes FROM leituras_sensor l WHERE l.ts BETWEEN ${__from:date:seconds} AND ${__to:date:seconds} GROUP BY 1 ORDER BY 1",
           "queryType": "time series",
           "timeColumns": [
             "time"

@@ -259,6 +259,12 @@
   .termo p { margin: 0; color: var(--text-2); font-size: 13px; }
   .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; font-size: 13px; cursor: pointer; }
   .check input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+  .escolha { display: grid; max-height: 46vh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .escolha .check { align-items: center; padding: 9px 12px; }
+  .escolha .check + .check { border-top: 1px solid var(--border); }
+  .escolha .check:has(input:disabled) { cursor: default; color: var(--text-2); }
+  .escolha .check .pessoa { flex: 1; min-width: 0; }
+  .escolha .vazio-msg { padding: 14px 12px; }
   .alerta { display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--radius); font-size: 13px; }
   .alerta.aviso { background: var(--warn-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
   .alerta.erro { background: var(--danger-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); }
@@ -358,6 +364,36 @@
   .url { font: 12.5px/1.5 "Geist Mono", ui-monospace, monospace; word-break: break-all; color: var(--text-2); }
   td.quebra { white-space: normal; min-width: 180px; }
   @media (max-width: 860px) { .linha2, .linha3 { grid-template-columns: minmax(0, 1fr); } .hor-linha { grid-template-columns: 1fr 1fr 1fr auto; } }
+
+  /* ---------- dispositivos: resumo + abas (nov/2026) ---------- */
+  .resumo-disp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .cartao-disp { display: grid; gap: 12px; align-content: start; min-width: 0; padding: 14px 16px; text-align: left;
+                 font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+                 cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
+  .cartao-disp:hover { border-color: var(--border-strong); }
+  .cartao-disp[data-ativo] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .cartao-disp .cab-c { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+  .cartao-disp .nome-c { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+  .cartao-disp .nome-c svg.i { color: var(--text-2); }
+  .cartao-disp .nome-c small { display: block; color: var(--text-3); font-size: 12.5px; font-weight: 400; }
+  .cartao-disp .cab-c .selo { flex: none; }
+  .cartao-disp dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .cartao-disp dl div { min-width: 0; }
+  .cartao-disp dt { color: var(--text-2); font-size: 12px; }
+  .cartao-disp dd { margin: 0; font-weight: 600; font-size: 15px; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .cartao-disp .visto { color: var(--text-3); font-size: 12.5px; }
+  .detalhe-disp { display: grid; gap: 16px; min-width: 0; }
+  .abas { position: relative; display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  .abas::-webkit-scrollbar { display: none; }
+  .abas [role="tab"] { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; margin-bottom: -1px; flex: none;
+                       border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); font: inherit; font-weight: 500;
+                       white-space: nowrap; cursor: pointer; transition: color .15s, border-color .15s; }
+  .abas [role="tab"]:hover { color: var(--text); }
+  .abas [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .abas [role="tab"]:focus-visible { outline-offset: -2px; }
+  [role="tabpanel"]:focus-visible { outline-offset: 4px; }
+  @media (max-width: 1080px) { .resumo-disp { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .resumo-disp { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
@@ -440,7 +476,7 @@
         </div>
         <div class="pilha">
           <div class="bloco" data-so-admin>
-            <header><h2>Porta e rádio</h2><a href="#/dispositivos">Detalhes</a></header>
+            <header><h2>Porta e rádio</h2><a href="#/dispositivos/porta">Detalhes</a></header>
             <dl class="kv" id="resumo-porta"></dl>
           </div>
           <div class="bloco">
@@ -469,6 +505,7 @@
         <div class="esq"><a class="btn leve" href="#/turmas"><svg class="i"><use href="#i-voltar"/></svg><span id="voltar-rot">Minhas turmas</span></a></div>
         <div class="acoes">
           <button class="btn primario" type="button" onclick="painelSigaa()"><svg class="i"><use href="#i-upload"/></svg>Carregar alunos do SIGAA</button>
+          <button class="btn" type="button" onclick="painelAdicionarPessoa()" data-so-admin><svg class="i"><use href="#i-mais"/></svg>Adicionar pessoa</button>
           <button class="btn" type="button" onclick="painelHorarios()"><svg class="i"><use href="#i-cal"/></svg>Horários</button>
           <button class="btn" type="button" onclick="painelExcecao({ turma_id: estado.turma?.id })"><svg class="i"><use href="#i-mais"/></svg>Exceção</button>
           <button class="btn leve" type="button" onclick="painelTurma(estado.turma)"><svg class="i"><use href="#i-editar"/></svg>Editar</button>
@@ -563,11 +600,41 @@
 
     <!-- dispositivos (coordenação) -->
     <section class="conteudo" data-tela="dispositivos" hidden>
-      <div class="dispositivos" id="dispositivos"></div>
-      <div class="bloco">
-        <header><div><h2>Sensor da porta (HC-SR04)</h2><div class="sub">Últimas leituras repassadas pelo porteiro em porteiro/porta/sensor</div></div></header>
-        <div class="tabela"><table><thead><tr><th>Quando</th><th class="dir">Distância</th><th>Presença</th><th class="dir">Aproximações</th><th class="dir">Passagens</th><th>Modo da sala</th></tr></thead>
-          <tbody id="sensor"></tbody></table></div>
+      <!-- faixa de resumo: um cartão por dispositivo; clicar abre a aba de detalhe -->
+      <div class="resumo-disp" aria-label="Resumo dos dispositivos">
+        <button type="button" class="cartao-disp" data-disp="s3" aria-controls="disp-painel-s3"></button>
+        <button type="button" class="cartao-disp" data-disp="porta" aria-controls="disp-painel-porta"></button>
+        <button type="button" class="cartao-disp" data-disp="barreira" aria-controls="disp-painel-barreira"></button>
+        <button type="button" class="cartao-disp" data-disp="central" aria-controls="disp-painel-central"></button>
+      </div>
+      <div class="detalhe-disp">
+        <div class="abas" role="tablist" aria-label="Detalhes por dispositivo" id="abas-disp">
+          <button type="button" role="tab" id="disp-aba-s3" data-disp="s3" aria-controls="disp-painel-s3" aria-selected="true" tabindex="0"><span class="ponto"></span>Porteiro (S3)</button>
+          <button type="button" role="tab" id="disp-aba-porta" data-disp="porta" aria-controls="disp-painel-porta" aria-selected="false" tabindex="-1"><span class="ponto"></span>Porta</button>
+          <button type="button" role="tab" id="disp-aba-barreira" data-disp="barreira" aria-controls="disp-painel-barreira" aria-selected="false" tabindex="-1"><span class="ponto"></span>Barreira de laser</button>
+          <button type="button" role="tab" id="disp-aba-central" data-disp="central" aria-controls="disp-painel-central" aria-selected="false" tabindex="-1"><span class="ponto"></span>Central</button>
+        </div>
+        <div class="pilha" role="tabpanel" id="disp-painel-s3" aria-labelledby="disp-aba-s3" tabindex="0">
+          <div class="bloco" id="disp-s3"></div>
+        </div>
+        <div class="pilha" role="tabpanel" id="disp-painel-porta" aria-labelledby="disp-aba-porta" tabindex="0" hidden>
+          <div class="ferramentas">
+            <span class="sub">O ABRIR vai ao porteiro pelo MQTT e dele à porta pelo rádio LoRa.</span>
+            <button class="btn primario" type="button" id="abrir-porta-aba"><svg class="i"><use href="#i-porta"/></svg>Abrir porta</button>
+          </div>
+          <div class="bloco" id="disp-porta"></div>
+        </div>
+        <div class="pilha" role="tabpanel" id="disp-painel-barreira" aria-labelledby="disp-aba-barreira" tabindex="0" hidden>
+          <div class="bloco" id="barreira"></div>
+          <div class="bloco">
+            <header><div><h2>Leituras da barreira</h2><div class="sub">Últimos quadros repassados pelo porteiro em porteiro/porta/sensor</div></div></header>
+            <div class="tabela"><table><thead><tr><th>Quando</th><th>Feixe</th><th class="dir">Contraste</th><th class="dir">Cortes</th><th class="dir">Último corte</th><th class="dir">Sinal no porteiro</th></tr></thead>
+              <tbody id="sensor"></tbody></table></div>
+          </div>
+        </div>
+        <div class="pilha" role="tabpanel" id="disp-painel-central" aria-labelledby="disp-aba-central" tabindex="0" hidden>
+          <div class="bloco" id="disp-central"></div>
+        </div>
       </div>
     </section>
   </main>
@@ -681,6 +748,19 @@ const MOTIVOS = { livre: "Professor ou coordenação", horario: "No horário da 
   aula_cancelada: "Aula cancelada", feriado: "Feriado", fora_do_horario: "Fora do horário", sem_turma: "Não está em nenhuma turma",
   desconhecido: "Não reconhecido", sem_relogio: "Porteiro sem relógio", sem_politica: "Porteiro sem política" };
 const MODOS = { 0: "Sala fechada", 1: "Aula em andamento", 2: "Sem política ou relógio" };
+// barreira de laser (KY-008 + KY-018) no ESP32-C3: um quadro a cada mudança e a cada 30 s
+const BARREIRA = { livre: ["ok", "Feixe livre"], cortado: ["aviso", "Alguém na porta"], falha: ["neg", "Falha: laser desalinhado ou obstruído"] };
+const BARREIRA_MUDA_S = 90;
+function estadoBarreira(l) {
+  if (!l) return ["", "Barreira sem leitura"];
+  if (Date.now() / 1000 - l.ts > BARREIRA_MUDA_S) return ["neg", "Barreira sem comunicação"];
+  return BARREIRA[l.estado] || ["", "Barreira sem leitura"];
+}
+const seloFeixe = x => {
+  const [cls, txt] = x.estado ? BARREIRA[x.estado] : ["", null];
+  return txt ? `<span class="selo ${cls}">${txt}</span>` : `<span class="sub">—</span>`;
+};
+const msOuS = ms => ms == null ? "—" : ms < 1000 ? `${ms} ms` : `${decimal(ms / 1000, 1)} s`;
 
 function quando(ts) {
   if (!ts) return "—";
@@ -702,7 +782,7 @@ const horariosTxt = hs => hs && hs.length ? hs.map(h => `${DIAS[h.dia]} ${h.inic
 
 const estado = { eu: null, saude: null, pessoas: [], eventos: [], nos: [], turmas: [], turma: null, turmaId: null,
                  sala: null, feriados: null, excecoes: [], contexto: null, usuarios: [], simulados: [], sensor: [],
-                 relatorio: null, vistos: new Set(), carregado: false,
+                 relatorio: null, vistos: new Set(), carregado: false, saudeEm: null,
                  filtroRes: "", filtroMet: "", buscaP: "", buscaA: "", editandoTag: null, destaque: null };
 const admin = () => estado.eu?.perfil === "admin";
 
@@ -751,7 +831,7 @@ const TELAS = {
   acessos: ["Acessos", "Tentativas por rosto e por tag, com o motivo da decisão do porteiro."],
   professores: ["Professores", "Quem acessa este painel. Cada professor só vê as próprias turmas."],
   pessoas: ["Pessoas", "Cadastros de rosto e tag. Cada um vai para o porteiro automaticamente."],
-  dispositivos: ["Dispositivos", "O porteiro (ESP32-S3), o nó da porta e o sensor de presença."],
+  dispositivos: ["Dispositivos", "O porteiro (ESP32-S3), o nó da porta e a barreira de laser."],
 };
 const SO_ADMIN = new Set(["professores", "pessoas", "dispositivos"]);
 function rota() {
@@ -761,6 +841,7 @@ function rota() {
   if (nome === "turmas" && partes[1]) { nome = "turma"; const id = Number(partes[1]); if (id !== estado.turmaId) { estado.turmaId = id; estado.turma = null; carregarTurma(); } }
   let tela = TELAS[nome] ? nome : "geral";
   if (SO_ADMIN.has(tela) && estado.eu && !admin()) tela = "geral";
+  if (tela === "dispositivos" && partes[1]) selecionarAba(partes[1]); // #/dispositivos/porta abre direto a aba
   document.querySelectorAll("[data-tela]").forEach(s => s.hidden = s.dataset.tela !== tela);
   const ativa = tela === "turma" ? "turmas" : tela;
   document.querySelectorAll(".nav a").forEach(a => a.dataset.rota === ativa ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
@@ -864,13 +945,13 @@ function desenharSala() {
   const fer = !fs ? `${icone("alerta")} O porteiro ainda não publicou a consulta de feriados`
     : fs.ok ? `Feriados consultados pelo porteiro em ${esc(dataHoraAno(fs.consultado_em))}`
     : `<span style="color:var(--warn)">${icone("alerta")} A última consulta de feriados falhou (${esc(dataHoraAno(fs.consultado_em))})</span>`;
-  const leit = s.ultima_leitura;
+  const leit = s.ultima_leitura, [, feixe] = estadoBarreira(leit), modoPorta = s.porta?.modo ?? leit?.modo;
   $("#sala").innerHTML = `
     <header><h2>Sala agora</h2>${s.porteiro_online ? `<span class="selo ok"><span class="ponto on"></span>Porteiro online</span>` : `<span class="selo neg"><span class="ponto off"></span>Porteiro offline</span>`}</header>
     <div class="sala-estado"><span class="ponto ${aberta ? "on" : "off"}"></span>
       <div><div class="grande">${aberta ? "Aula em andamento" : "Sala fechada"}</div><div class="porque">${porque}</div></div></div>
     ${turmas ? `<div class="sala-turmas"><ul>${turmas}</ul></div>` : `<div class="sala-turmas"><ul><li><span class="sub">${admin() ? "Nenhuma turma cadastrada ainda." : "Você ainda não tem turmas. Crie a primeira em Minhas turmas."}</span><a class="btn peq" href="#/turmas">${admin() ? "Turmas" : "Minhas turmas"}</a></li></ul></div>`}
-    <div class="rodape-bloco"><span>${fer}</span>${leit ? `<span>Porta: ${esc(MODOS[leit.modo] || "—")}, ${leit.presenca ? "alguém na frente" : "ninguém na frente"} (${esc(quando(leit.ts))})</span>` : ""}</div>`;
+    <div class="rodape-bloco"><span>${fer}</span>${leit ? `<span>Porta: ${esc(MODOS[modoPorta] || "—")} · ${esc(feixe)} (${esc(quando(leit.ts))})</span>` : ""}</div>`;
 }
 
 function desenharGeral() {
@@ -960,8 +1041,8 @@ function desenharTurma() {
       <td>${a.tem_tag ? `<span class="selo ok">${icone("nfc")}Tem tag</span>` : `<span class="sub">sem tag</span>`}</td>
       <td class="suave">${esc(a.email || "—")}</td>
       <td><div class="linha-acoes"><button class="btn peq leve" type="button" onclick="removerAluno('${esc(a.matricula)}')" aria-label="Tirar ${esc(a.nome)} da turma">${icone("x")}Tirar</button></div></td></tr>`).join("")
-    : vazioLinha(5, "Nenhum aluno na turma", "Exporte a lista de participantes no SIGAA e envie o arquivo aqui.",
-        `<button class="btn primario" type="button" onclick="painelSigaa()">${icone("upload")}Carregar alunos do SIGAA</button>`);
+    : vazioLinha(5, "Nenhum aluno na turma", admin() ? "Envie a lista exportada do SIGAA ou adicione as pessoas já cadastradas." : "Exporte a lista de participantes no SIGAA e envie o arquivo aqui.",
+        `<button class="btn primario" type="button" onclick="painelSigaa()">${icone("upload")}Carregar alunos do SIGAA</button>${admin() ? ` <button class="btn" type="button" onclick="painelAdicionarPessoa()">${icone("mais")}Adicionar pessoa</button>` : ""}`);
   const tol = `${t.tolerancia_antes} min antes e ${t.tolerancia_depois} min depois`;
   $("#turma-horarios").innerHTML = (t.horarios.length ? t.horarios.map(h => `<dt>${DIAS_LONGO[h.dia]}</dt><dd>${h.inicio}–${h.fim}</dd>`).join("")
     : `<dt>Sem horário definido</dt><dd><span class="selo aviso">a sala não abre</span></dd>`) + `<dt>Tolerância</dt><dd>${tol}</dd>`;
@@ -1127,45 +1208,151 @@ function desenharPessoas() {
         ${editando ? `<form class="tag-form" onsubmit="salvarTag(event, ${p.id})"><input type="text" id="nova-tag" aria-label="UID da nova tag" placeholder="UID" maxlength="20" required pattern="[0-9A-Fa-f]+"><button class="btn peq primario" type="submit">Salvar</button><button class="btn peq leve" type="button" onclick="editarTag(null)">Cancelar</button></form>`
           : `<button class="btn peq leve" type="button" onclick="editarTag(${p.id})">${icone("mais")}Tag</button>`}</div></td>
       <td class="suave" title="${esc(dataHora(p.ultimo_acesso))}">${esc(quando(p.ultimo_acesso))}</td>
-      <td><div class="linha-acoes"><button class="btn peq leve" type="button" onclick="painelPessoa(${p.id})">${icone("editar")}Editar</button>
+      <td><div class="linha-acoes"><button class="btn peq leve" type="button" onclick="painelTurmasPessoa(${p.id})" aria-label="Turmas de ${esc(p.nome)}">${icone("cal")}Turmas</button>
+        <button class="btn peq leve" type="button" onclick="painelPessoa(${p.id})">${icone("editar")}Editar</button>
         <button class="btn peq leve" type="button" onclick="pedirExclusao(${p.id})" aria-label="Excluir ${esc(p.nome)}">${icone("lixo")}Excluir</button></div></td></tr>`;
   }).join("");
   if (estado.editandoTag != null) $("#nova-tag")?.focus();
 }
 
 /* ---------- dispositivos ---------- */
+// resumo no topo (um cartão por dispositivo) e uma aba de detalhe por dispositivo
+const ABAS_DISP = ["s3", "porta", "barreira", "central"];
+const MODOS_PORTA = { ...MODOS, 2: "Modo seguro" }; // na porta, 2 também é o modo seguro local (sem porteiro)
+// situação no cartão: [classe do selo, classe do ponto, texto]
+const SITUACAO = { on: ["ok", "on", "Online"], falha: ["aviso", "aviso", "Falha"], off: ["neg", "off", "Offline"], nada: ["", "", "Sem contato"] };
+let abaDisp = "s3";
+try { const a = localStorage.getItem("aba-dispositivos"); if (ABAS_DISP.includes(a)) abaDisp = a; } catch {}
+
+function selecionarAba(id, focar = false) {
+  if (!ABAS_DISP.includes(id)) return;
+  abaDisp = id;
+  try { localStorage.setItem("aba-dispositivos", id); } catch {}
+  document.querySelectorAll("#abas-disp [role=tab]").forEach(t => {
+    const sel = t.dataset.disp === id;
+    t.setAttribute("aria-selected", sel); t.tabIndex = sel ? 0 : -1;
+    $("#" + t.getAttribute("aria-controls")).hidden = !sel;
+    if (sel) { // no celular as abas rolam na horizontal: mantém a ativa à vista
+      const l = t.parentElement;
+      if (t.offsetLeft < l.scrollLeft || t.offsetLeft + t.offsetWidth > l.scrollLeft + l.clientWidth) l.scrollLeft = t.offsetLeft - 8;
+      if (focar) t.focus();
+    }
+  });
+  document.querySelectorAll(".cartao-disp").forEach(c => c.toggleAttribute("data-ativo", c.dataset.disp === id));
+}
+selecionarAba(abaDisp);
+$("#abas-disp").addEventListener("click", ev => { const t = ev.target.closest("[role=tab]"); if (t) selecionarAba(t.dataset.disp); });
+$("#abas-disp").addEventListener("keydown", ev => {
+  const i = ABAS_DISP.indexOf(abaDisp), n = ABAS_DISP.length;
+  const alvo = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[ev.key];
+  if (alvo == null) return;
+  ev.preventDefault(); selecionarAba(ABAS_DISP[alvo], true);
+});
+document.querySelectorAll(".cartao-disp").forEach(c => c.addEventListener("click", () => {
+  selecionarAba(c.dataset.disp);
+  const abas = $("#abas-disp"); // no celular os detalhes ficam abaixo da dobra: leva até eles
+  if (abas.getBoundingClientRect().top > innerHeight * 0.6) abas.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+}));
+
 function kv(pares) { return `<dl class="kv">${pares.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`; }
+const cabDisp = (ic, titulo, sub, st) => `<header><div class="disp-cab"><span class="ic">${icone(ic)}</span><div><h2>${titulo}</h2><small>${sub}</small></div></div>${st}</header>`;
+const pill = (on, txtOn = "Online") => on ? `<span class="selo ok"><span class="ponto on"></span>${txtOn}</span>` : `<span class="selo neg"><span class="ponto off"></span>Offline</span>`;
+const traco = v => v == null || v === "" ? "—" : v;
+
+function cartaoDisp(id, ic, nome, sub, sit, visto, numeros, titulo = "") {
+  const [selo, , txt] = SITUACAO[sit];
+  const c = document.querySelector(`.cartao-disp[data-disp="${id}"]`);
+  c.title = titulo;
+  c.innerHTML = `<div class="cab-c"><span class="nome-c">${icone(ic)}<span>${esc(nome)}<small>${esc(sub)}</small></span></span>
+      <span class="selo ${selo}"><span class="ponto ${SITUACAO[sit][1]}"></span>${txt}</span></div>
+    <dl>${numeros.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl>
+    <span class="visto">${visto}</span>`;
+  const p = $(`#disp-aba-${id} .ponto`); p.className = "ponto " + SITUACAO[sit][1];
+}
+
 function desenharDispositivos() {
-  const s3 = no("porteiro-s3"), porta = no("porta"), a = statusDe(s3), b = statusDe(porta);
-  const cab = (n, ic, titulo, sub, st) => `<header><div class="disp-cab"><span class="ic">${icone(ic)}</span><div><h2>${titulo}</h2><small>${sub}</small></div></div>${st}</header>`;
-  const pill = (on, txtOn = "Online") => on ? `<span class="selo ok"><span class="ponto on"></span>${txtOn}</span>` : `<span class="selo neg"><span class="ponto off"></span>Offline</span>`;
+  const s3 = no("porteiro-s3"), porta = no("porta"), a = statusDe(s3), b = statusDe(porta), s = estado.saude;
   const portaOn = porta && porta.online && b.online !== false;
-  $("#dispositivos").innerHTML = `
-    <div class="bloco">${cab(s3, "rosto", "Porteiro", "ESP32-S3 N16R8 · reconhecimento facial, RFID e gateway LoRa", s3 ? pill(s3.online) : `<span class="selo">Sem contato</span>`)}
+  const l = estado.sensor, u = l[0], [cls, txt] = estadoBarreira(u);
+  const mudo = u && Date.now() / 1000 - u.ts > BARREIRA_MUDA_S;
+  const vistoHa = ts => ts ? `Visto ${quando(ts)}` : "Nunca visto";
+
+  // ----- cartões de resumo
+  // o modo da sala do porteiro chega no status da porta (campo modo, o contexto do S3); 2 = sem política ou relógio
+  const modoS3 = s3?.online && porta ? b.modo : null;
+  cartaoDisp("s3", "rosto", "Porteiro", "ESP32-S3 · gateway",
+    !s3 ? "nada" : !s3.online ? "off" : modoS3 === 2 ? "falha" : "on", s3 ? vistoHa(s3.ultimo_contato) : "Ainda não se conectou ao broker",
+    [["Modo da sala", esc(traco(MODOS[modoS3]))], ["Rede", `<span class="mono">${esc(traco(s3 && s3.online ? a.ip : null))}</span>`]],
+    modoS3 === 2 ? "Falha: o porteiro está sem política ou sem relógio e mantém a sala em falha segura" : "");
+  const modoPorta = b.modo_porta;
+  cartaoDisp("porta", "porta", "Porta", "ESP32 DevKit · LoRa",
+    !porta ? "nada" : !portaOn ? "off" : modoPorta === 2 ? "falha" : "on", porta ? vistoHa(porta.ultimo_contato) : "O porteiro ainda não recebeu o estado do nó",
+    [["Porta", portaOn ? (b.aberta ? "Aberta" : "Fechada") : "—"], ["Modo aplicado", esc(traco(portaOn ? MODOS_PORTA[modoPorta] : null))],
+     ["Passagens", `<span class="num">${traco(b.passagens)}</span>`], ["Sinal LoRa", portaOn && b.rssi != null ? `<span class="num">${b.rssi} dBm</span>` : "—"]],
+    portaOn && modoPorta === 2 ? "Falha: a porta está em modo seguro (sem modo válido do porteiro)" : "");
+  cartaoDisp("barreira", "radio", "Barreira de laser", "ESP32-C3 · LoRa",
+    !u ? "nada" : mudo ? "off" : u.estado === "falha" ? "falha" : u.estado ? "on" : "nada", u ? vistoHa(u.ts) : "Ainda não enviou leituras",
+    [["Feixe", u && !mudo && BARREIRA[u.estado] ? esc({ livre: "Livre", cortado: "Cortado", falha: "Falha" }[u.estado]) : "—"],
+     ["Contraste", u && !mudo && u.contraste_mv != null ? `<span class="num">${u.contraste_mv} mV</span>` : "—"]],
+    u ? txt : "");
+  cartaoDisp("central", "servidor", "Central", "Servidor e broker",
+    !s ? "off" : s.mqtt ? "on" : "falha", estado.saudeEm ? `Respondeu ${quando(estado.saudeEm)}` : "Sem resposta da API",
+    [["Broker", s ? (s.mqtt ? "Conectado" : "Desconectado") : "—"], ["Política", s?.politica ? `<span class="num">v${s.politica.versao}</span>` : "—"]],
+    s && !s.mqtt ? "Falha: a central responde, mas o broker MQTT está desconectado" : "");
+
+  // ----- aba Porteiro (S3)
+  $("#disp-s3").innerHTML = `${cabDisp("rosto", "Porteiro", "ESP32-S3 N16R8 · reconhecimento facial, RFID e gateway LoRa", s3 ? pill(s3.online) : `<span class="selo">Sem contato</span>`)}
       ${s3 ? kv([["Último contato", esc(dataHora(s3.ultimo_contato))], ["Versão do firmware", `<span class="mono">${esc(s3.versao_firmware || a.versao || "—")}</span>`],
+        ["Modo da sala", esc(traco(MODOS[modoS3]))],
         ["Endereço IP", `<span class="mono">${esc(a.ip || "—")}</span>`], ["Cadastros na galeria", `<span class="num">${a.cadastros ?? "—"}</span>`],
         ["Sincronizados com o servidor", `<span class="num">${a.sincronizados ?? "—"}</span>`], ["Versão da política", `<span class="num">${a.politica_versao ?? a.politica ?? "—"}</span>`],
         ["Tempo ligado", esc(duracao(a.uptime_s))], ["Último reinício", esc(a.reset || "—")],
         ["Memória livre", `<span class="num">${a.psram_livre_kb ?? "—"} KB PSRAM · ${a.interna_livre_kb ?? "—"} KB interna</span>`]])
         + `<details class="bruto"><summary>Status bruto (MQTT)</summary><pre>${esc(JSON.stringify(a, null, 2))}</pre></details>`
-        : `<div class="vazio-msg"><b>O porteiro ainda não se conectou</b>Ele aparece aqui quando publicar o status no broker.</div>`}
-    </div>
-    <div class="bloco">${cab(porta, "porta", "Nó da porta", "ESP32 DevKit · servo, relé, LED, buzzer, leitor RFID e HC-SR04", porta ? pill(portaOn, b.aberta ? "Aberta" : "Online") : `<span class="selo">Sem contato</span>`)}
+        : `<div class="vazio-msg"><b>O porteiro ainda não se conectou</b>Ele aparece aqui quando publicar o status no broker.</div>`}`;
+
+  // ----- aba Porta
+  $("#disp-porta").innerHTML = `${cabDisp("porta", "Nó da porta", "ESP32 DevKit · servo, relé, LED, buzzer e leitor RFID", porta ? pill(portaOn, b.aberta ? "Aberta" : "Online") : `<span class="selo">Sem contato</span>`)}
       ${porta ? kv([["Último contato", esc(dataHora(porta.ultimo_contato))], ["Estado", portaOn ? (b.aberta ? "Aberta" : "Fechada") : "Offline"],
-          ["Modo da sala", esc(MODOS[b.modo] ?? "—")], ["Aberturas desde o boot", `<span class="num">${b.aberturas ?? "—"}</span>`], ["Tempo ligado", esc(duracao(b.uptime_s))]])
+          ["Modo da sala", esc(MODOS[b.modo] ?? "—")], ["Modo aplicado na porta", esc(MODOS_PORTA[modoPorta] ?? "—")],
+          ["Aberturas desde o boot", `<span class="num">${b.aberturas ?? "—"}</span>`],
+          ["Passagens pela porta aberta", `<span class="num">${b.passagens ?? "—"}</span>`], ["Tempo ligado", esc(duracao(b.uptime_s))]])
         + `<div class="grupo-kv"><h3>Rádio LoRa · 915 MHz</h3>${kv([["Sinal no porteiro", `<span class="num">${b.rssi ?? "—"} dBm · SNR ${decimal(b.snr, 1)} dB</span>`],
           ["Sinal na porta", `<span class="num">${b.rssi_no ?? "—"} dBm</span>`], ["Comandos confirmados", `<span class="num">${b.confirmados ?? 0} de ${b.comandos ?? 0}</span>`],
           ["Sem resposta", `<span class="num">${b.sem_resposta ?? 0}</span>`], ["Último comando", `${esc(b.ultimo_comando || "—")} · ${esc(b.ultimo_resultado || "—")}`],
           ["Latência do último ABRIR", `<span class="num">${b.latencia_ms ? Math.round(b.latencia_ms) + " ms" : "—"}</span>`]])}</div>`
+        + `<div class="grupo-kv"><h3>Leitor RFID da porta</h3>${kv([["Tags lidas", `<span class="num">${b.rfid_lidas ?? "—"}</span>`],
+          ["Negadas", `<span class="num">${b.rfid_negadas ?? "—"}</span>`], ["Decididas na porta", `<span class="num">${b.rfid_locais ?? "—"}</span>`],
+          ["Última decisão", esc(b.rfid_ultima_decisao || "—")]])}</div>`
         + `<details class="bruto"><summary>Status bruto (MQTT)</summary><pre>${esc(JSON.stringify(b, null, 2))}</pre></details>`
-        : `<div class="vazio-msg"><b>O nó da porta ainda não respondeu</b>O porteiro publica o estado dele assim que receber o primeiro STATUS pelo rádio.</div>`}
-    </div>`;
-  const l = estado.sensor;
+        : `<div class="vazio-msg"><b>O nó da porta ainda não respondeu</b>O porteiro publica o estado dele assim que receber o primeiro STATUS pelo rádio.</div>`}`;
+
+  // ----- aba Barreira
+  $("#barreira").innerHTML = `${cabDisp("radio", "Barreira de laser da porta", "ESP32-C3 · laser KY-008 e LDR KY-018, pelo rádio LoRa", u ? `<span class="selo ${cls}"><span class="ponto ${mudo || u.estado === "falha" ? "off" : u.estado === "cortado" ? "aviso" : u.estado ? "on" : ""}"></span>${txt}</span>` : `<span class="selo">Sem contato</span>`)}
+      ${u ? kv([["Feixe", esc(txt)], ["Última leitura", `<span title="${esc(dataHora(u.ts))}">${esc(quando(u.ts))}</span>`],
+          ["Contraste", `<span class="num">${u.contraste_mv ?? "—"} mV</span> <span class="sub">(livre acima de 230 mV)</span>`],
+          ["Cortes desde o boot", `<span class="num">${u.cortes ?? u.aproximacoes ?? "—"}</span>`], ["Duração do último corte", `<span class="num">${msOuS(u.ultimo_ms)}</span>`],
+          ["Passagens pela porta aberta", `<span class="num">${b.passagens ?? "—"}</span>`],
+          ["Sinal no porteiro", `<span class="num">${u.rssi_dbm ?? "—"} dBm</span>`]])
+        + (mudo ? `<div class="vazio-msg"><b>Barreira sem comunicação</b>Nenhum quadro há mais de ${BARREIRA_MUDA_S} s. A porta desliga as decisões que dependem da barreira e continua trancando pelo tempo.</div>` : "")
+        : `<div class="vazio-msg"><b>A barreira ainda não enviou leituras</b>O porteiro repassa um quadro a cada mudança do feixe e a cada 30 s.</div>`}`;
   $("#sensor").innerHTML = l.length ? l.map(x => `<tr><td title="${esc(dataHora(x.ts))}">${esc(dataHora(x.ts))}</td>
-      <td class="dir num">${x.distancia_cm == null ? `<span class="sub">sem leitura</span>` : x.distancia_cm + " cm"}</td>
-      <td>${x.presenca ? `<span class="selo aviso">alguém na frente</span>` : `<span class="sub">ninguém</span>`}</td>
-      <td class="dir num">${x.aproximacoes ?? "—"}</td><td class="dir num">${x.passagens ?? "—"}</td><td>${esc(MODOS[x.modo] ?? "—")}</td></tr>`).join("")
-    : vazioLinha(6, "Nenhuma leitura ainda", "O nó da porta envia a cada mudança de presença e a cada 15 s com alguém na frente.");
+      <td>${seloFeixe(x)}</td><td class="dir num">${x.contraste_mv == null ? "—" : x.contraste_mv + " mV"}</td>
+      <td class="dir num">${x.cortes ?? x.aproximacoes ?? "—"}</td><td class="dir num">${msOuS(x.ultimo_ms)}</td>
+      <td class="dir num">${x.rssi_dbm == null ? "—" : x.rssi_dbm + " dBm"}</td></tr>`).join("")
+    : vazioLinha(6, "Nenhuma leitura ainda", "A barreira envia a cada mudança do feixe e a cada 30 s.");
+
+  // ----- aba Central
+  const pol = s?.politica, c = estado.contexto, o = origemFeriados();
+  $("#disp-central").innerHTML = `${cabDisp("servidor", "Central", "Servidor da sala · API, banco, broker MQTT e painel",
+      !s ? `<span class="selo neg"><span class="ponto off"></span>Sem resposta</span>` : s.mqtt ? `<span class="selo ok"><span class="ponto on"></span>Broker conectado</span>` : `<span class="selo aviso"><span class="ponto aviso"></span>Broker fora</span>`)}
+    ${kv([["Broker MQTT", s ? (s.mqtt ? "Conectado" : "Desconectado") : "—"], ["Última resposta da API", esc(estado.saudeEm ? dataHora(estado.saudeEm) : "—")],
+      ["Pessoas cadastradas", `<span class="num">${s ? s.pessoas : "—"}</span>`], ["Modelo de reconhecimento", `<span class="mono">${esc(s?.versao_modelo || "—")}</span>`]])}
+    <div class="grupo-kv"><h3>Política enviada ao porteiro (porteiro/politica)</h3>${kv([["Versão publicada", `<span class="num">${pol ? "v" + pol.versao : "—"}</span>`],
+      ["Tamanho", `<span class="num">${pol?.bytes != null ? pol.bytes + " bytes" : "—"}</span>`], ["Publicada", esc(pol?.em ? `${quando(pol.em)} · ${dataHora(pol.em)}` : "—")]])}</div>
+    <div class="grupo-kv"><h3>Feriados</h3>${kv([["Fonte consultada pelo porteiro", `<span class="mono">${esc(c?.feriados_url || "—")}</span>`],
+      ["API simulada na rede local", c ? (c.simulada_url ? `<span class="mono">${esc(c.simulada_url)}</span>` : "desligada") : "—"]])}
+      <div class="rodape-bloco"><span${o.aviso ? ` style="color:var(--warn)"` : ""}>${o.aviso ? icone("alerta") + " " : ""}${esc(o.txt)}</span><a href="#/feriados">Feriados e exceções</a></div></div>`;
 }
 
 function desenhar() {
@@ -1200,6 +1387,7 @@ async function carregar(tudo = true) {
     };
     const chaves = Object.keys(pedidos), valores = await Promise.all(Object.values(pedidos));
     chaves.forEach((k, i) => { if (valores[i] != null) estado[k] = valores[i]; });
+    estado.saudeEm = Date.now() / 1000; // última resposta da central (cartão Central em Dispositivos)
     const primeira = !estado.carregado;
     estado.carregado = true;
     if (primeira) estado.eventos.forEach(ev => estado.vistos.add(ev.id));
@@ -1313,6 +1501,87 @@ async function removerAluno(matricula) {
   confirmar(`Tirar ${nome} da turma?`, "O aluno deixa de entrar pelos horários desta turma. O cadastro de rosto continua com a coordenação.", async () => {
     await api(`api/turmas/${estado.turmaId}/alunos/${encodeURIComponent(matricula)}`, { method: "DELETE" }); aviso("Aluno retirado da turma."); await Promise.all([carregar(), carregarTurma()]);
   }, "Tirar da turma");
+}
+
+/* vínculo avulso de pessoas cadastradas (só coordenação): sem CSV, pela matrícula da pessoa */
+const buscaPessoa = (p, q) => !q || p.nome.toLowerCase().includes(q) || String(p.id) === q || (p.tags || "").toLowerCase().includes(q) || (p.matricula || "").toLowerCase().includes(q);
+const semEnter = `onkeydown="if (event.key === 'Enter') event.preventDefault()"`;
+async function vincular(tid, pessoa_id, matricula) {
+  const corpo = { pessoa_id };
+  if (matricula) corpo.matricula = matricula;
+  return api(`api/turmas/${tid}/alunos`, json("POST", corpo));
+}
+function painelAdicionarPessoa() {
+  const t = estado.turma; if (!t || !admin()) return;
+  const naTurma = new Set(t.alunos.map(a => a.pessoa_id).filter(id => id != null)), marcadas = new Set();
+  const listar = () => {
+    const q = val("#ap-busca").toLowerCase(), lista = estado.pessoas.filter(p => buscaPessoa(p, q));
+    $("#ap-lista").innerHTML = lista.length ? lista.map(p => {
+      const ja = naTurma.has(p.id);
+      return `<label class="check"><input type="checkbox" value="${p.id}"${ja || marcadas.has(p.id) ? " checked" : ""}${ja ? " disabled" : ""}>
+        <span class="pessoa">${avatar(p.id, p.nome)}<span><span class="nome">${esc(p.nome)}</span><br><span class="mono sub">#${p.id} · ${p.matricula ? esc(p.matricula) : "sem matrícula"}</span></span></span>
+        ${ja ? `<span class="selo ok">${icone("ok")}Na turma</span>` : ""}</label>`;
+    }).join("") : `<div class="vazio-msg"><b>${estado.pessoas.length ? "Nenhuma pessoa encontrada" : "Nenhuma pessoa cadastrada"}</b>${estado.pessoas.length ? "Busque por nome, matrícula, id ou tag." : "Cadastre o rosto em Pessoas antes."}</div>`;
+  };
+  abrirPainel(`Adicionar pessoas a ${t.codigo}`, `
+    <label class="busca" style="width:100%"><span class="sr">Buscar pessoa</span>${icone("busca")}
+      <input type="search" id="ap-busca" placeholder="Buscar por nome, matrícula, id ou tag" autocomplete="off" ${semEnter}></label>
+    <div class="escolha" id="ap-lista"></div>
+    <div class="ajuda">Para quem já tem cadastro de rosto e não está na lista do SIGAA. A pessoa entra na turma pela matrícula dela; quem não tem matrícula recebe uma interna (P e o número do cadastro, por exemplo P0007).</div>`,
+    "Adicionar", async () => {
+      if (!marcadas.size) throw new Error("Marque pelo menos uma pessoa.");
+      let novos = 0;
+      for (const pid of marcadas) { const r = await vincular(t.id, pid); if (!r.ja_estava) novos++; naTurma.add(pid); }
+      marcadas.clear();
+      aviso(`${novos} ${novos === 1 ? "pessoa adicionada" : "pessoas adicionadas"} a ${t.codigo}. A política do porteiro já foi atualizada.`);
+      await Promise.all([carregar(), carregarTurma()]);
+    });
+  $("#ap-busca").addEventListener("input", listar);
+  $("#ap-lista").addEventListener("change", e => { const pid = Number(e.target.value); e.target.checked ? marcadas.add(pid) : marcadas.delete(pid); });
+  listar();
+}
+
+function turmasDaPessoa(p) {
+  const codigos = new Set((p?.turmas || "").split(",").filter(Boolean));
+  return estado.turmas.filter(t => codigos.has(t.codigo));
+}
+function desenharTurmasPessoa(id) {
+  const p = estado.pessoas.find(x => x.id === id), dela = turmasDaPessoa(p), ids = new Set(dela.map(t => t.id));
+  $("#tp-atuais").innerHTML = dela.length ? `<div class="chips">${dela.map(t => `<span class="chip"><b>${esc(t.codigo)}</b>
+      <button class="btn peq leve" type="button" onclick="tirarPessoaDaTurma(${id}, ${t.id})" aria-label="Tirar ${esc(p.nome)} de ${esc(t.codigo)}">${icone("x")}Tirar</button></span>`).join("")}</div>`
+    : `<span class="sub">Ainda não está em nenhuma turma.</span>`;
+  const outras = estado.turmas.filter(t => !ids.has(t.id));
+  $("#tp-turma").innerHTML = outras.length ? opcoes(outras.map(t => [t.id, `${t.codigo} · ${t.nome}`]), "") : `<option value="">Já está em todas as turmas</option>`;
+  $("#tp-turma").disabled = !outras.length;
+}
+function painelTurmasPessoa(id) {
+  const p = estado.pessoas.find(x => x.id === id); if (!p) return;
+  if (!estado.turmas.length) { aviso("Crie uma turma antes de vincular pessoas.", "erro"); return; }
+  abrirPainel(`Turmas de ${p.nome}`, `
+    <div class="campo"><span class="rotulo">Está nas turmas</span><div id="tp-atuais"></div>
+      <div class="ajuda">Tirar da turma não apaga o cadastro: a pessoa só deixa de entrar pelos horários daquela turma.</div></div>
+    ${campo("tp-turma", "Vincular a outra turma", `<select id="tp-turma"></select>`)}
+    ${p.matricula ? `<div class="ajuda">Entra pela matrícula <span class="mono">${esc(p.matricula)}</span>.</div>`
+      : campo("tp-mat", "Matrícula <span class=\"ajuda\">(opcional)</span>", `<input type="text" id="tp-mat" class="mono" maxlength="20" placeholder="241000001" ${semEnter}>`, `A do SIGAA, se houver. Em branco, ela recebe a matrícula interna P${String(p.id).padStart(4, "0")}.`)}`,
+    "Vincular", async () => {
+      const tid = Number(val("#tp-turma"));
+      if (!tid) throw new Error("Não há outra turma para vincular.");
+      const r = await vincular(tid, id, p.matricula ? "" : val("#tp-mat"));
+      const t = estado.turmas.find(x => x.id === tid);
+      aviso(r.ja_estava ? `${p.nome} já estava em ${t?.codigo}.` : `${p.nome} entrou em ${t?.codigo} (matrícula ${r.matricula}). A política do porteiro já foi atualizada.`);
+      await carregar();
+    });
+  desenharTurmasPessoa(id);
+}
+async function tirarPessoaDaTurma(id, tid) {
+  const p = estado.pessoas.find(x => x.id === id), t = estado.turmas.find(x => x.id === tid);
+  if (!p?.matricula || !t) return;
+  try {
+    await api(`api/turmas/${tid}/alunos/${encodeURIComponent(p.matricula)}`, { method: "DELETE" });
+    aviso(`${p.nome} saiu de ${t.codigo}.`);
+    await carregar();
+    if (painel.open && $("#tp-atuais")) desenharTurmasPessoa(id);
+  } catch (e) { aviso(e.message, "erro"); }
 }
 
 /* SIGAA */
@@ -1437,12 +1706,16 @@ function pedirExclusao(id) {
 }
 
 /* ---------- abrir porta ---------- */
-$("#abrir-porta").addEventListener("click", async () => {
-  const b = $("#abrir-porta"); b.disabled = true; b.innerHTML = `<span class="giro"></span>Abrindo…`;
+// o mesmo comando no topo da página e na aba Porta de Dispositivos
+async function abrirPorta() {
+  const bs = [$("#abrir-porta"), $("#abrir-porta-aba")];
+  bs.forEach(b => { b.disabled = true; b.innerHTML = `<span class="giro"></span>Abrindo…`; });
   try { await api("api/porta/abrir", { method: "POST" }); aviso("Comando enviado. O porteiro repassa pelo rádio à porta."); setTimeout(() => carregar(false), 1500); }
   catch (e) { aviso(e.status === 503 ? "O broker está desconectado: o comando não chega ao porteiro." : e.message, "erro"); }
-  b.disabled = false; b.innerHTML = icone("porta") + "Abrir porta";
-});
+  bs.forEach(b => { b.disabled = false; b.innerHTML = icone("porta") + "Abrir porta"; });
+}
+$("#abrir-porta").addEventListener("click", abrirPorta);
+$("#abrir-porta-aba").addEventListener("click", abrirPorta);
 
 /* ---------- cadastro ---------- */
 const cad = { stream: null, cameras: [], camIdx: 0, foto: null, origem: "camera", forcar: false };

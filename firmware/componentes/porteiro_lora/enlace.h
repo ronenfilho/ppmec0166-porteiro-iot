@@ -26,10 +26,14 @@ extern "C" {
      rádio da porta bloqueado) e reenviado mais tarde é recusado, mesmo com contador nunca usado. Com eco antigo, a
      porta responde ACK com ENLACE_ACK_ECO_ANTIGO e o seu contador atual; o porteiro remonta o ABRIR uma vez.
 
-   v2 (0xA8, nov/2026): ABRIR com eco e ACK com código de resultado. Quadros da v1 (0xA7) são descartados. */
+   v2 (0xA8, nov/2026): ABRIR com eco e ACK com código de resultado. Quadros da v1 (0xA7) são descartados.
+   Três origens com a mesma chave: porteiro (S3), porta (DevKit) e barreira (C3, laser + LDR). O nonce inclui a origem,
+   então os contadores de cada uma nunca colidem. */
 
 #define ENLACE_ORIGEM_PORTEIRO 1
 #define ENLACE_ORIGEM_PORTA 2
+#define ENLACE_ORIGEM_BARREIRA 3
+#define ENLACE_ORIGENS 3
 
 typedef enum {
     ENLACE_ABRIR = 1,  /* porteiro -> porta. dados: [motivo] (enlace_motivo_t) [eco u32 LE] */
@@ -37,8 +41,9 @@ typedef enum {
     ENLACE_STATUS = 3, /* porta -> porteiro, periódico. dados: enlace_status_t */
     ENLACE_RFID = 4,   /* porta -> porteiro. dados: UID da tag (4, 7 ou 10 B) */
     ENLACE_NEGAR = 5,  /* porteiro -> porta: tag recusada (LED vermelho e dois bipes). dados: [0] (reservado) */
-    ENLACE_SENSOR = 6, /* porta -> porteiro: medição de aproximação. dados: enlace_sensor_t (docs/sala-de-aula.md) */
-    ENLACE_MODO = 7,   /* porteiro -> porta: modo da sala, sem ACK. dados: [modo] (enlace_modo_t) */
+    /* 6: reservado (não usar) */
+    ENLACE_MODO = 7,     /* porteiro -> porta: modo da sala, sem ACK. dados: [modo] (enlace_modo_t) */
+    ENLACE_BARREIRA = 8, /* barreira -> todos, sem ACK: estado do feixe. dados: enlace_barreira_t (docs/sala-de-aula.md) */
 } enlace_tipo_t;
 
 typedef enum {
@@ -47,15 +52,22 @@ typedef enum {
     ENLACE_MODO_SEGURO = 2,  /* sem política ou sem relógio: falha segura */
 } enlace_modo_t;
 
-#define ENLACE_SENSOR_SEM_LEITURA 0xFFFF
+typedef enum {
+    ENLACE_FEIXE_LIVRE = 0,   /* o laser chega ao LDR */
+    ENLACE_FEIXE_CORTADO = 1, /* alguém na porta */
+    ENLACE_FEIXE_FALHA = 2,   /* cortado por tempo demais: laser desalinhado, apagado ou obstruído */
+} enlace_feixe_t;
 
+/* Barreira de laser (KY-008) e LDR (KY-018) no batente. A luz é medida com o laser ligado e desligado: o contraste
+   (desligado − ligado, em mV) independe da luz ambiente. Enviado a cada mudança de estado e a cada 30 s. */
 typedef struct __attribute__((packed)) {
-    uint16_t distancia_cm; /* ENLACE_SENSOR_SEM_LEITURA = sensor ausente ou sem eco */
-    uint8_t presenca;
-    uint16_t aproximacoes; /* desde o boot */
-    uint16_t passagens;    /* desde o boot */
-    uint8_t modo;          /* modo que a porta está aplicando (enlace_modo_t) */
-} enlace_sensor_t;
+    uint8_t estado;        /* enlace_feixe_t */
+    uint16_t luz_mv;       /* tensão no LDR com o laser ligado (mais luz = menos tensão) */
+    uint16_t contraste_mv; /* tensão com o laser desligado − com ligado */
+    uint16_t cortes;       /* feixe cortado desde o boot */
+    uint16_t ultimo_ms;    /* duração do último corte encerrado (ms, satura em 65535) */
+    uint32_t uptime_s;
+} enlace_barreira_t;
 
 typedef enum {
     ENLACE_MOTIVO_FACE = 1,
@@ -79,6 +91,8 @@ typedef struct __attribute__((packed)) {
     int8_t rssi_dbm;     /* RSSI do último quadro do porteiro recebido pelo nó (0 = nenhum ainda) */
     uint16_t aberturas;  /* acionamentos desde o boot */
     uint32_t uptime_s;
+    uint16_t passagens;  /* passagens pela porta aberta (feixe cortado e liberado), desde o boot */
+    uint8_t modo;        /* modo que a porta está aplicando (enlace_modo_t) */
 } enlace_status_t;
 
 #define ENLACE_MAX_DADOS 32

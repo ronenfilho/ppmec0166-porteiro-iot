@@ -43,8 +43,8 @@ A resposta de `POST /api/consulta` traz `acesso` (`liberado`, `motivo`, `turma_i
 | `porteiro/contexto/config` | assina | sim | `{"feriados_url": "..."}`. Aceita `https://` (certificado validado) e **`http://`** (API simulada da central na rede local, sem TLS: só para o cenário de API alterada) |
 | `porteiro/contexto/feriados` | publica | sim | `{"ano","url","ok","consultado_em","latencia_ms","feriados":[{date,name}]}`; com `ok=false`, traz `erro`, `cache` e a lista em vigor (só datas). Republicado a cada conexão |
 | `porteiro/eventos` | publica | não | `metodo` `face` ou `rfid`, `ts`, `pessoa_id`, `nome`, `resultado`, `motivo`, `turma_id`, `uid`, `feriados_ok`, `modo` (face: mais `similaridade`, `num_pessoas`, `latencia_ms`) |
-| `porteiro/porta/status` | publica | sim | como antes, mais `modo` (calculado no S3) e `modo_porta` (o que o nó informou aplicar) |
-| `porteiro/porta/sensor` | publica | não | `{"ts","distancia_cm","presenca","aproximacoes","passagens","modo"}`; `distancia_cm` e `ts` vão `null` sem leitura ou sem relógio |
+| `porteiro/porta/status` | publica | sim | como antes, mais `modo` (calculado no S3), `modo_porta` (o que o nó informou aplicar) e `passagens` |
+| `porteiro/porta/sensor` | publica | não | barreira de laser: `{"ts","estado","luz_mv","contraste_mv","cortes","ultimo_ms","uptime_s","rssi_dbm"}`; `ts` vai `null` sem relógio |
 | `porteiro/porteiro-s3/status` | publica | sim | como antes (LWT) |
 
 Saíram: `porteiro/rfid/leitura` (publicado), `porteiro/rfid/decisao` e `porteiro/rfid/autorizadas` (assinados). O arquivo `rfid.lst` da versão anterior é apagado no boot.

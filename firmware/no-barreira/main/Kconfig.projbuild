@@ -1,0 +1,42 @@
+menu "No da barreira"
+
+    # Shield LilyGO T-Higrow LoRa ligado ao C3 por fios (mesma pinagem da atividade de comunicação segura).
+    config LORA_PIN_SCK
+        int "LoRa SCK"
+        default 4
+    config LORA_PIN_MISO
+        int "LoRa MISO"
+        default 5
+    config LORA_PIN_MOSI
+        int "LoRa MOSI"
+        default 6
+    config LORA_PIN_CS
+        int "LoRa CS (NSS)"
+        default 7
+    config LORA_PIN_RST
+        int "LoRa RST (-1 = sem reset)"
+        default 10
+    config LORA_FREQ_KHZ
+        int "Frequencia (kHz)"
+        default 915000
+
+    config BARREIRA_PIN_LASER
+        int "Laser KY-008 (pino S)"
+        default 0
+    config BARREIRA_LDR_CANAL
+        int "LDR KY-018 (pino S): canal do ADC1 (no C3, o canal N e o GPIO N)"
+        range 0 4
+        default 1
+    config BARREIRA_LIMIAR_MV
+        int "Contraste minimo com o feixe livre (mV)"
+        default 230
+        help
+            Contraste = tensao no LDR com o laser desligado menos com ele ligado. Medido na bancada a 30 cm: feixe
+            livre 326-495 mV, cortado -19 a 142 mV.
+    config BARREIRA_FALHA_S
+        int "Cortado por mais que isso = falha (laser desalinhado ou obstruido), em s"
+        default 10
+    config BARREIRA_INTERVALO_S
+        int "Envio periodico do estado (s)"
+        default 30
+endmenu

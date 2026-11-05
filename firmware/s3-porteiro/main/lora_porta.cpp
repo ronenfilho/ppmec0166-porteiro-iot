@@ -105,31 +105,32 @@ void tag_lida(const enlace_msg_t &m)
     decidir_tag(uid);
 }
 
-// Medição de aproximação do nó (HC-SR04): vira porteiro/porta/sensor, com o horário do relógio do S3.
-void sensor_lido(const enlace_msg_t &m)
+// Estado do feixe da barreira de laser: vira porteiro/porta/sensor, com o horário do relógio do S3.
+void barreira_lida(const enlace_msg_t &m, int rssi)
 {
-    enlace_sensor_t s;
-    memcpy(&s, m.dados, sizeof(s));
+    enlace_barreira_t b;
+    memcpy(&b, m.dados, sizeof(b));
+    const char *estado = b.estado == ENLACE_FEIXE_LIVRE ? "livre" : b.estado == ENLACE_FEIXE_CORTADO ? "cortado" : "falha";
     {
         Trava t;
-        s_estado.sensor_recebidos++;
-        s_estado.sensor_distancia_cm = s.distancia_cm == ENLACE_SENSOR_SEM_LEITURA ? -1 : s.distancia_cm;
-        s_estado.sensor_presenca = s.presenca;
-        s_estado.sensor_aproximacoes = s.aproximacoes;
-        s_estado.sensor_passagens = s.passagens;
-        s_estado.porta_modo = s.modo;
+        s_estado.barreira_recebidos++;
+        s_estado.barreira_estado = b.estado <= ENLACE_FEIXE_FALHA ? (int)b.estado : (int)ENLACE_FEIXE_FALHA;
+        s_estado.barreira_luz_mv = b.luz_mv;
+        s_estado.barreira_contraste_mv = b.contraste_mv;
+        s_estado.barreira_cortes = b.cortes;
+        s_estado.barreira_ultimo_ms = b.ultimo_ms;
+        s_estado.barreira_rssi = rssi;
+        s_estado.barreira_uptime_s = (int)b.uptime_s;
     }
-    char ts[24] = "null", dist[8] = "null";
+    char ts[24] = "null";
     if (contexto_relogio_ok()) {
         snprintf(ts, sizeof(ts), "%lld", (long long)time(nullptr));
     }
-    if (s.distancia_cm != ENLACE_SENSOR_SEM_LEITURA) {
-        snprintf(dist, sizeof(dist), "%u", s.distancia_cm);
-    }
-    char txt[192];
+    char txt[224];
     snprintf(txt, sizeof(txt),
-             "{\"ts\":%s,\"distancia_cm\":%s,\"presenca\":%s,\"aproximacoes\":%u,\"passagens\":%u,\"modo\":%u}", ts,
-             dist, s.presenca ? "true" : "false", s.aproximacoes, s.passagens, s.modo);
+             "{\"ts\":%s,\"estado\":\"%s\",\"luz_mv\":%u,\"contraste_mv\":%u,\"cortes\":%u,\"ultimo_ms\":%u,"
+             "\"uptime_s\":%lu,\"rssi_dbm\":%d}",
+             ts, estado, b.luz_mv, b.contraste_mv, b.cortes, b.ultimo_ms, (unsigned long)b.uptime_s, rssi);
     sinc_publicar_sensor(txt);
 }
 
@@ -142,12 +143,12 @@ void publicar_porta()
              "{\"online\":%s,\"aberta\":%s,\"rssi_no\":%d,\"rssi\":%d,\"snr\":%.1f,\"aberturas\":%d,\"uptime_s\":%d,"
              "\"comandos\":%d,\"confirmados\":%d,\"sem_resposta\":%d,\"ultimo_comando\":\"%s\","
              "\"ultimo_resultado\":\"%s\",\"latencia_ms\":%.0f,\"rfid_lidas\":%d,\"rfid_negadas\":%d,"
-             "\"rfid_locais\":%d,\"rfid_ultima_decisao\":\"%s\",\"modo\":%d,\"modo_porta\":%d,"
+             "\"rfid_locais\":%d,\"rfid_ultima_decisao\":\"%s\",\"modo\":%d,\"modo_porta\":%d,\"passagens\":%d,"
              "\"via\":\"lora/porteiro-s3\"}",
              e.porta_online ? "true" : "false", e.porta_aberta ? "true" : "false", e.porta_rssi_no, e.rssi, e.snr,
              e.porta_aberturas, e.porta_uptime_s, e.comandos, e.confirmados, e.sem_resposta, e.ultimo_comando.c_str(),
              e.ultimo_resultado.c_str(), e.ultima_latencia_ms, e.rfid_lidas, e.rfid_negadas, e.rfid_locais,
-             e.rfid_ultima_decisao.c_str(), contexto_modo(), e.porta_modo);
+             e.rfid_ultima_decisao.c_str(), contexto_modo(), e.porta_modo, e.porta_passagens);
     sinc_publicar_porta(txt);
 }
 
@@ -166,14 +167,31 @@ uint32_t tratar(const uint8_t *buf, const sx1276_rx_info_t &info, uint32_t esper
         s_estado.repetidos++;
         return 0;
     }
+    // Os três nós têm a mesma chave: cada tipo só vale da sua origem. Sem isso, o nó da barreira poderia forjar uma
+    // leitura de tag ou um ACK da porta.
+    bool da_porta = m.origem == ENLACE_ORIGEM_PORTA, da_barreira = m.origem == ENLACE_ORIGEM_BARREIRA;
+    if ((m.tipo == ENLACE_BARREIRA) != da_barreira || (!da_porta && !da_barreira)) {
+        ESP_LOGW(TAG, "quadro tipo %u da origem %u recusado (tipo nao permitido para essa origem)", m.tipo, m.origem);
+        Trava t;
+        s_estado.rejeitados++;
+        return 0;
+    }
     // RFID na NVS: uma leitura de tag autorizada gravada pelo ar não volta a valer depois de um reinício do S3
     enlace_aceitar(&m, m.tipo == ENLACE_RFID);
     {
         Trava t;
         s_estado.recebidos++;
-        s_estado.rssi = info.rssi_dbm;
-        s_estado.snr = info.snr_db;
-        s_ultimo_rx_us = esp_timer_get_time();
+        if (da_porta) {
+            s_estado.rssi = info.rssi_dbm;
+            s_estado.snr = info.snr_db;
+            s_ultimo_rx_us = esp_timer_get_time();
+        }
+    }
+    if (da_barreira) {
+        if (m.len >= sizeof(enlace_barreira_t)) {
+            barreira_lida(m, info.rssi_dbm);
+        }
+        return 0;
     }
     if (m.tipo == ENLACE_STATUS && m.len >= sizeof(enlace_status_t)) {
         enlace_status_t st;
@@ -185,6 +203,8 @@ uint32_t tratar(const uint8_t *buf, const sx1276_rx_info_t &info, uint32_t esper
             s_estado.porta_rssi_no = st.rssi_dbm;
             s_estado.porta_aberturas = st.aberturas;
             s_estado.porta_uptime_s = st.uptime_s;
+            s_estado.porta_passagens = st.passagens;
+            s_estado.porta_modo = st.modo;
             s_ultimo_status_us = esp_timer_get_time();
         }
         publicar_porta();
@@ -207,8 +227,6 @@ uint32_t tratar(const uint8_t *buf, const sx1276_rx_info_t &info, uint32_t esper
         }
     } else if (m.tipo == ENLACE_RFID && m.len >= 4) {
         tag_lida(m);
-    } else if (m.tipo == ENLACE_SENSOR && m.len >= sizeof(enlace_sensor_t)) {
-        sensor_lido(m);
     } else {
         ESP_LOGW(TAG, "quadro tipo %u da origem %u ignorado", m.tipo, m.origem);
     }

@@ -14,7 +14,8 @@
 // ABRIR e espera o ACK do nó, com até LORA_TENTATIVAS envios do mesmo quadro; o nó manda STATUS periódico, que vira o
 // retido porteiro/porta/status no servidor (online = STATUS recebido há menos de LORA_PORTA_OFFLINE_S).
 // RFID: a tag lida no nó é decidida aqui (contexto.hpp: tabela tags da política + regra da sala), com ABRIR ou NEGAR.
-// O nó também manda SENSOR (aproximação), repassado em porteiro/porta/sensor, e recebe o MODO da sala.
+// O nó também recebe o MODO da sala. O nó da barreira (C3, laser + LDR) manda BARREIRA, repassado em porteiro/porta/sensor.
+// Cada tipo só vale da sua origem: STATUS, ACK e RFID da porta; BARREIRA da barreira.
 
 #include <string>
 
@@ -49,12 +50,16 @@ struct LoraEstado {
     int rfid_lidas = 0, rfid_negadas = 0, rfid_locais = 0;
     std::string rfid_ultimo_uid;
     std::string rfid_ultima_decisao; // "liberado: horario", "negado: fora_do_horario", ...
-    // modo da sala (ENLACE_MODO) e sensor de aproximação do nó (ENLACE_SENSOR)
+    // modo da sala (ENLACE_MODO) e passagens, como a porta informa no STATUS
     int modos_enviados = 0;
-    int porta_modo = -1;          // modo que a porta informou estar aplicando (-1 = nenhum SENSOR recebido)
-    int sensor_recebidos = 0;
-    int sensor_distancia_cm = -1; // -1 = sem leitura
-    int sensor_presenca = 0, sensor_aproximacoes = 0, sensor_passagens = 0;
+    int porta_modo = -1;          // modo que a porta informou estar aplicando (-1 = nenhum STATUS recebido)
+    int porta_passagens = 0;
+    // barreira de laser (nó da barreira, ENLACE_BARREIRA)
+    int barreira_recebidos = 0;
+    int barreira_estado = -1;     // enlace_feixe_t; -1 = nenhum quadro ainda
+    int barreira_luz_mv = 0, barreira_contraste_mv = 0, barreira_cortes = 0, barreira_ultimo_ms = 0;
+    int barreira_rssi = 0;
+    int barreira_uptime_s = 0;
 };
 
 enum class LoraMotivo { Face = 1, Servidor = 2, Teste = 3, RfidLocal = 4 };

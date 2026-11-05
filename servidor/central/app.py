@@ -8,6 +8,7 @@ Login HTTP Basic por usuário da tabela `usuarios`:
 Sem login: /api/saude e a API simulada de feriados (GET /api/simulada/feriados/{ano}).
 """
 import hashlib
+import json
 import logging
 import re
 import secrets
@@ -30,6 +31,7 @@ from .sigaa import CsvInvalido, ler_csv
 from .simulada import corpo as corpo_simulada
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+log = logging.getLogger("central.app")
 ESTATICO = Path(__file__).parent / "estatico"
 MAX_FOTO = 8 * 1024 * 1024
 MAX_CSV = 1024 * 1024
@@ -64,6 +66,11 @@ class UsuarioEdicao(BaseModel):
     pessoa_id: int | None = None
     desvincular_pessoa: bool = False
     ativo: bool | None = None
+
+
+class Vinculo(BaseModel):
+    pessoa_id: int
+    matricula: str | None = None   # só vale se a pessoa ainda não tiver matrícula
 
 
 class TrocaSenha(BaseModel):
@@ -541,6 +548,37 @@ def criar_app(cfg: Config | None = None, ponte=None, extrator=None):
                 "sem_rosto": [{"matricula": a["matricula"], "nome": a["nome"]} for a in lista if not a["tem_rosto"]],
                 "sem_tag": [{"matricula": a["matricula"], "nome": a["nome"]} for a in lista if not a["tem_tag"]]}
 
+    @app.post("/api/turmas/{tid}/alunos", status_code=201)
+    def vincular_pessoa(tid: int, v: Vinculo, resposta: Response, quem=Depends(admin)):
+        """Coordenação vincula uma pessoa cadastrada à turma, sem CSV. A ligação continua pela matrícula:
+        a da pessoa; ou, se ela não tem, a do corpo; ou uma interna estável P<id com 4 dígitos>."""
+        t = banco().turma(tid)
+        if not t:
+            raise HTTPException(404, "turma não encontrada")
+        p = banco().pessoa(v.pessoa_id)
+        if not p:
+            raise HTTPException(404, "pessoa não encontrada")
+        pedida = _matricula(v.matricula) if v.matricula is not None else ""
+        mat = p["matricula"]
+        if mat:
+            if pedida and pedida != mat:
+                raise HTTPException(409, f"{p['nome']} já tem a matrícula {mat}; para trocar, edite a pessoa")
+        else:
+            mat = pedida or f"P{p['id']:04d}"
+            outra = banco().pessoa_por_matricula(mat)
+            if outra and outra["id"] != p["id"]:
+                raise HTTPException(409, f"a matrícula {mat} já é de {outra['nome']} (#{outra['id']})")
+            banco().atualizar_pessoa(p["id"], matricula=mat)
+        novo = banco().adicionar_aluno(tid, mat, p["nome"])
+        if novo:
+            log.info("%s vinculou a pessoa #%d (%s, matrícula %s) à turma %s", quem["login"], p["id"], p["nome"], mat,
+                     t["codigo"])
+        else:
+            resposta.status_code = 200
+        mudou()
+        aluno = next(a for a in banco().alunos(tid) if a["matricula"] == mat)
+        return {**dict(aluno), "ja_estava": not novo}
+
     @app.delete("/api/turmas/{tid}/alunos/{matricula}")
     def remover_aluno(tid: int, matricula: str, u=Depends(usuario_atual)):
         turma_permitida(tid, u)
@@ -652,6 +690,11 @@ def criar_app(cfg: Config | None = None, ponte=None, extrator=None):
         leit = banco().listar_leituras(1)
         r["porteiro_online"] = bool(nos.get("porteiro-s3", {}).get("online"))
         r["ultima_leitura"] = leit[0] if leit else None
+        try:  # modo e passagens vêm do status retido da porta; a leitura da barreira não traz o modo
+            ps = json.loads(nos.get("porta", {}).get("status") or "{}")
+        except ValueError:
+            ps = {}
+        r["porta"] = {"modo": ps.get("modo"), "passagens": ps.get("passagens")} if isinstance(ps, dict) else None
         r["feriados_status"] = banco().ler_contexto("feriados_status")
         return r
 

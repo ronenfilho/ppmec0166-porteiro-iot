@@ -305,6 +305,98 @@ def test_toda_mudanca_publica_a_politica(cli):
     assert cli.ponte.politicas() - n == 9
 
 
+# --- vínculo avulso de pessoa à turma (coordenação, sem CSV) -------------------------------------------------------
+def vincular(cli, tid, pid, auth=ADMIN, **extra):
+    return cli.post(f"/api/turmas/{tid}/alunos", json={"pessoa_id": pid, **extra}, auth=auth)
+
+
+def test_vincular_pessoa_com_matricula(cli):
+    criar_professores(cli)
+    tid = criar_turma(cli, PROF_A)
+    pid = cadastrar(cli, "Ana", matricula="241000001", tag="04A1B2C3")
+    n = cli.ponte.politicas()
+    r = vincular(cli, tid, pid)
+    assert r.status_code == 201, r.text
+    d = r.json()
+    assert d["matricula"] == "241000001" and d["nome"] == "Ana" and d["pessoa_id"] == pid
+    assert d["tem_rosto"] and d["tem_tag"] and d["ja_estava"] is False
+    assert cli.ponte.politicas() - n == 1
+    alunos = cli.get(f"/api/turmas/{tid}/alunos", auth=PROF_A).json()
+    assert [a["matricula"] for a in alunos] == ["241000001"]
+    # matrícula diferente da que a pessoa já tem: 409; a mesma (formatada) passa
+    r = vincular(cli, tid, pid, matricula="241000009")
+    assert r.status_code == 409 and "241000001" in r.json()["detail"]
+    assert vincular(cli, tid, pid, matricula="24/1000001").status_code == 200
+    assert vincular(cli, tid, 999).status_code == 404
+    assert vincular(cli, 999, pid).status_code == 404
+    assert vincular(cli, tid, pid, matricula="ab").status_code == 422
+
+
+def test_vincular_pessoa_sem_matricula_gera_interna(cli):
+    criar_professores(cli)
+    tid = criar_turma(cli, PROF_A)
+    for i in range(6):
+        cadastrar(cli, f"Pessoa {i}")
+    pid = cadastrar(cli, "Visitante")
+    assert pid == 7
+    r = vincular(cli, tid, pid)
+    assert r.status_code == 201, r.text
+    assert r.json()["matricula"] == "P0007" and r.json()["tem_rosto"]
+    assert cli.banco.pessoa(pid)["matricula"] == "P0007"
+    # estável: numa segunda turma, usa a mesma
+    t2 = criar_turma(cli, PROF_B, "OUTRA")
+    assert vincular(cli, t2, pid).json()["matricula"] == "P0007"
+    # sem matrícula, com a do corpo: grava a do SIGAA
+    r = vincular(cli, tid, 1, matricula="24/1000005")
+    assert r.status_code == 201 and r.json()["matricula"] == "241000005"
+    assert cli.banco.pessoa(1)["matricula"] == "241000005"
+
+
+def test_vincular_matricula_do_corpo_ja_usada(cli):
+    criar_professores(cli)
+    tid = criar_turma(cli, PROF_A)
+    cadastrar(cli, "Ana", matricula="241000001")
+    pid = cadastrar(cli, "Bruno")
+    r = vincular(cli, tid, pid, matricula="241000001")
+    assert r.status_code == 409 and "Ana" in r.json()["detail"]
+    assert cli.banco.pessoa(pid)["matricula"] is None
+    assert cli.get(f"/api/turmas/{tid}/alunos", auth=ADMIN).json() == []
+
+
+def test_vincular_quem_ja_estava_nao_duplica(cli):
+    criar_professores(cli)
+    tid = criar_turma(cli, PROF_A)
+    pid = cadastrar(cli, "Ana Beatriz", matricula="241000001")
+    enviar_csv(cli, tid, "Matrícula;Nome\n241000001;Ana Beatriz Souza\n".encode(), PROF_A)
+    r = vincular(cli, tid, pid)
+    assert r.status_code == 200 and r.json()["ja_estava"] is True
+    assert r.json()["nome"] == "Ana Beatriz Souza"   # não sobrescreve o nome do SIGAA
+    assert len(cli.get(f"/api/turmas/{tid}/alunos", auth=ADMIN).json()) == 1
+
+
+def test_vincular_so_coordenacao(cli):
+    criar_professores(cli)
+    tid = criar_turma(cli, PROF_A)
+    pid = cadastrar(cli, "Ana", matricula="241000001")
+    assert vincular(cli, tid, pid, auth=PROF_A).status_code == 403
+    assert cli.get(f"/api/turmas/{tid}/alunos", auth=PROF_A).json() == []
+
+
+def test_vincular_entra_na_politica_e_tirar_sai(cli):
+    criar_professores(cli)
+    tid = criar_turma(cli, PROF_A)
+    p_ana = cadastrar(cli, "Ana", matricula="241000001")
+    p_vis = cadastrar(cli, "Visitante")
+    turma = lambda: cli.get("/api/politica", auth=ADMIN).json()["turmas"][0]  # noqa: E731
+    assert turma()["pessoas"] == []
+    vincular(cli, tid, p_ana)
+    vincular(cli, tid, p_vis)
+    assert turma()["pessoas"] == [p_ana, p_vis]
+    n = cli.ponte.politicas()
+    assert cli.delete(f"/api/turmas/{tid}/alunos/P{p_vis:04d}", auth=ADMIN).status_code == 200
+    assert turma()["pessoas"] == [p_ana] and cli.ponte.politicas() - n == 1
+
+
 # --- regra de referência e exceções -------------------------------------------------------------------------------
 POL = {"versao": 1, "livres": [1], "tolerancia_min": {"antes": 15, "depois": 15}, "turmas": [
     {"id": 3, "codigo": "T3", "nome": "T3", "pessoas": [7, 8],
@@ -450,6 +542,92 @@ def test_ingestao_de_eventos_com_motivo_e_de_sensor(tmp_path):
     lt = banco.listar_leituras()
     assert [(x["distancia_cm"], x["presenca"], x["modo"]) for x in lt] == [(None, 0, 0), (87, 1, 1)]
     assert lt[1]["aproximacoes"] == 12 and lt[1]["passagens"] == 9
+    assert lt[0]["estado"] is None and lt[0]["contraste_mv"] is None  # payload sem estado: colunas da barreira vazias
+
+
+def _ponte_barreira(tmp_path):
+    banco = Banco(tmp_path / "b.sqlite3")
+    ponte = Ponte(cfg(tmp_path), banco)
+    ponte.c = ClienteFalso()
+    return banco, ponte
+
+
+def _msg(t, d):
+    return SimpleNamespace(topic=t, payload=json.dumps(d).encode(), retain=False)
+
+
+def test_sensor_barreira_de_laser(tmp_path):
+    banco, ponte = _ponte_barreira(tmp_path)
+    base = {"luz_mv": 405, "contraste_mv": 424, "cortes": 12, "ultimo_ms": 1600, "uptime_s": 3600, "rssi_dbm": -60}
+    ponte._sensor(None, None, _msg("porteiro/porta/sensor", base | {"ts": 1793750400, "estado": "livre"}))
+    ponte._sensor(None, None, _msg("porteiro/porta/sensor", base | {"ts": 1793750401, "estado": "cortado",
+                                                                    "contraste_mv": 40, "cortes": 13}))
+    ponte._sensor(None, None, _msg("porteiro/porta/sensor", base | {"ts": 1793750412, "estado": "falha",
+                                                                    "contraste_mv": -5, "cortes": 13}))
+    lt = banco.listar_leituras()
+    assert [(x["estado"], x["presenca"], x["contraste_mv"], x["cortes"], x["aproximacoes"]) for x in lt] == [
+        ("falha", 0, -5, 13, 13), ("cortado", 1, 40, 13, 13), ("livre", 0, 424, 12, 12)]
+    x = lt[2]
+    assert (x["luz_mv"], x["ultimo_ms"], x["rssi_dbm"], x["ts"], x["distancia_cm"]) == (405, 1600, -60, 1793750400, None)
+
+
+def test_sensor_barreira_com_campos_nulos_ou_ausentes(tmp_path):
+    banco, ponte = _ponte_barreira(tmp_path)
+    ponte._sensor(None, None, _msg("porteiro/porta/sensor", {"ts": None, "estado": "cortado", "luz_mv": None,
+                                                             "contraste_mv": None, "cortes": None, "ultimo_ms": None,
+                                                             "rssi_dbm": None}))
+    ponte._sensor(None, None, _msg("porteiro/porta/sensor", {"estado": "livre"}))
+    ponte._sensor(None, None, _msg("porteiro/porta/sensor", {"estado": "quebrado", "contraste_mv": "x", "cortes": 3}))
+    ponte._sensor(None, None, _msg("porteiro/porta/sensor", {}))
+    lt = banco.listar_leituras()
+    assert len(lt) == 4 and all(x["ts"] > 1.6e9 for x in lt)  # sem relógio no S3: vale a hora da central
+    por_estado = {x["estado"]: x for x in lt}
+    assert por_estado["cortado"]["presenca"] == 1 and por_estado["cortado"]["cortes"] is None
+    assert por_estado["livre"]["presenca"] == 0
+    # estado desconhecido não é gravado como estado; o resto do quadro fica
+    estranho = [x for x in lt if x["estado"] is None and x["aproximacoes"] == 3]
+    assert len(estranho) == 1 and estranho[0]["contraste_mv"] is None
+
+
+def test_status_da_porta_com_passagens(tmp_path):
+    banco, ponte = _ponte_barreira(tmp_path)
+    ponte._status(None, None, _msg("porteiro/porta/status", {"online": True, "aberta": False, "modo": 1,
+                                                             "passagens": 7}))
+    st = json.loads({n["id"]: n for n in banco.listar_nos()}["porta"]["status"])
+    assert st["passagens"] == 7 and st["modo"] == 1
+    ponte._status(None, None, _msg("porteiro/porta/status", {"online": True, "passagens": "lixo"}))
+    st = json.loads({n["id"]: n for n in banco.listar_nos()}["porta"]["status"])
+    assert st["passagens"] is None and "modo" not in st
+
+
+def test_api_da_barreira_e_sala_agora(cli):
+    b = cli.banco
+    b.atualizar_no("porta", "porta-lora", True, None, json.dumps({"online": True, "modo": 0, "passagens": 4}))
+    b.registrar_leitura(1793750400, estado="cortado", contraste_mv=30, cortes=5, ultimo_ms=None, rssi_dbm=-61)
+    lt = cli.get("/api/sensor", auth=ADMIN).json()
+    assert lt[0]["estado"] == "cortado" and lt[0]["contraste_mv"] == 30 and lt[0]["rssi_dbm"] == -61
+    assert lt[0]["presenca"] == 1 and lt[0]["aproximacoes"] == 5
+    s = cli.get("/api/sala/agora", auth=ADMIN).json()
+    assert s["ultima_leitura"]["estado"] == "cortado" and s["porta"] == {"modo": 0, "passagens": 4}
+
+
+def test_migracao_da_tabela_do_sensor(tmp_path):
+    import sqlite3
+    caminho = tmp_path / "sensor.sqlite3"
+    con = sqlite3.connect(caminho)
+    con.executescript("""
+        CREATE TABLE leituras_sensor (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, distancia_cm INTEGER,
+                                      presenca INTEGER, aproximacoes INTEGER, passagens INTEGER, modo INTEGER);
+        INSERT INTO leituras_sensor (ts, distancia_cm, presenca, aproximacoes, passagens, modo)
+            VALUES (1793750000, 87, 1, 12, 9, 1);""")
+    con.commit()
+    con.close()
+    banco = Banco(caminho)
+    banco.registrar_leitura(1793750400, estado="livre", luz_mv=405, contraste_mv=424, cortes=1, ultimo_ms=900,
+                            rssi_dbm=-60)
+    novo, antigo = banco.listar_leituras()
+    assert (antigo["distancia_cm"], antigo["presenca"], antigo["passagens"], antigo["estado"]) == (87, 1, 9, None)
+    assert (novo["estado"], novo["contraste_mv"], novo["aproximacoes"], novo["presenca"]) == ("livre", 424, 1, 0)
 
 
 def test_sala_agora_e_pessoa_com_matricula(cli):

@@ -4,7 +4,7 @@ As fotos ficam fora do banco, em arquivos cifrados (fotos.py); aqui só o caminh
 A exclusão de uma pessoa apaga fotos, embeddings e tags e anonimiza os eventos (pessoa_id nulo), sem apagar o histórico.
 
 Sala de aula (nov/2026): usuários (coordenação e professores), turmas, horários, alunos (vinculados a `pessoas` pela
-matrícula), exceções, feriados (cache do que o S3 consultou), feriados da API simulada, leituras do sensor da porta e
+matrícula), exceções, feriados (cache do que o S3 consultou), feriados da API simulada, leituras da barreira de laser da porta e
 `contexto` (chave/valor: versão da política, URL de feriados, estado da última consulta de feriados).
 A migração só acrescenta tabelas e colunas: um banco antigo abre sem perder nada.
 """
@@ -149,6 +149,13 @@ MIGRACOES = [
     ("eventos", "uid", "TEXT"),
     ("eventos", "feriados_ok", "INTEGER"),
     ("pessoas", "matricula", "TEXT"),
+    # 04/nov/2026: barreira de laser (KY-008 + KY-018); as colunas anteriores da tabela continuam
+    ("leituras_sensor", "estado", "TEXT"),          # livre, cortado ou falha
+    ("leituras_sensor", "luz_mv", "INTEGER"),
+    ("leituras_sensor", "contraste_mv", "INTEGER"),
+    ("leituras_sensor", "cortes", "INTEGER"),       # acumulado desde o boot da barreira
+    ("leituras_sensor", "ultimo_ms", "INTEGER"),    # duração do último corte
+    ("leituras_sensor", "rssi_dbm", "INTEGER"),     # sinal da barreira no S3
 ]
 
 
@@ -394,6 +401,11 @@ class Banco:
                 raise
         return novos, atualizados, iguais, ausentes
 
+    def adicionar_aluno(self, tid, matricula, nome, email=None):
+        """Vínculo avulso (sem CSV). Devolve False se a matrícula já estava na turma (não mexe nela)."""
+        return self._exec("""INSERT OR IGNORE INTO alunos (turma_id, matricula, nome, email, atualizado_em)
+                             VALUES (?, ?, ?, ?, ?)""", (tid, matricula, nome, email, time.time())).rowcount > 0
+
     def remover_aluno(self, tid, matricula):
         return self._exec("DELETE FROM alunos WHERE turma_id = ? AND matricula = ?", (tid, matricula)).rowcount > 0
 
@@ -465,10 +477,20 @@ class Banco:
                              SELECT data, nome, 'national' FROM feriados""").rowcount
 
     # --- sensor da porta -----------------------------------------------------------------------------------------
-    def registrar_leitura(self, ts, distancia_cm, presenca, aproximacoes, passagens, modo):
-        return self._exec("""INSERT INTO leituras_sensor (ts, distancia_cm, presenca, aproximacoes, passagens, modo)
-                             VALUES (?, ?, ?, ?, ?, ?)""",
-                          (ts, distancia_cm, presenca, aproximacoes, passagens, modo)).lastrowid
+    def registrar_leitura(self, ts, distancia_cm=None, presenca=None, aproximacoes=None, passagens=None, modo=None,
+                          estado=None, luz_mv=None, contraste_mv=None, cortes=None, ultimo_ms=None, rssi_dbm=None):
+        """Leitura da barreira de laser (estado, contraste, cortes...).
+
+        Com `estado`, `presenca` = feixe cortado e `aproximacoes` = cortes, para o que ainda lê as colunas antigas."""
+        if estado is not None:
+            presenca = int(estado == "cortado")
+        if cortes is not None:
+            aproximacoes = cortes
+        return self._exec("""INSERT INTO leituras_sensor (ts, distancia_cm, presenca, aproximacoes, passagens, modo,
+                                    estado, luz_mv, contraste_mv, cortes, ultimo_ms, rssi_dbm)
+                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                          (ts, distancia_cm, presenca, aproximacoes, passagens, modo,
+                           estado, luz_mv, contraste_mv, cortes, ultimo_ms, rssi_dbm)).lastrowid
 
     def listar_leituras(self, limite=100):
         return self._todos("SELECT * FROM leituras_sensor ORDER BY ts DESC, id DESC LIMIT ?", (limite,))
