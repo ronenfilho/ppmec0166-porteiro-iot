@@ -43,3 +43,8 @@ __pycache__/
 
 # Certificado do HTTPS (gerado por tools/gerar_certificado.sh; a chave privada não vai para o git)
 firmware/s3-porteiro/main/certs/*.pem
+
+# Vídeo de reserva (Remotion): dependências, assets copiados e saída do render
+docs/video/remotion/node_modules/
+docs/video/remotion/out/
+docs/video/remotion/public/
