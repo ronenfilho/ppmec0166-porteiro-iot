@@ -1,0 +1,417 @@
+[
+ {
+  "t": 0.9,
+  "cenario": "api_fora",
+  "msg": "antes",
+  "modo": 1,
+  "politica": "flash",
+  "feriados_ok": true,
+  "consulta_ok": true,
+  "porta_online": true,
+  "porta_modo": 1,
+  "barreira": "livre",
+  "barreira_rx": 72,
+  "lora_rx": 147,
+  "uptime_s": 925
+ },
+ {
+  "t": 1.4,
+  "cenario": "api_fora",
+  "msg": "URL de feriados trocada por uma inexistente",
+  "feriados_url": "https://brasilapi.com.br/api/feriados/v1/inexistente/{ano}"
+ },
+ {
+  "t": 4.4,
+  "cenario": "api_fora",
+  "msg": "S3 registra a consulta com falha: em 3.0 s",
+  "valor": null
+ },
+ {
+  "t": 4.8,
+  "cenario": "api_fora",
+  "msg": "com a API fora: lista em cache na NVS continua valendo",
+  "modo": 1,
+  "politica": "flash",
+  "feriados_ok": true,
+  "consulta_ok": false,
+  "porta_online": true,
+  "porta_modo": 1,
+  "barreira": "livre",
+  "barreira_rx": 72,
+  "lora_rx": 148,
+  "uptime_s": 929
+ },
+ {
+  "t": 5.2,
+  "cenario": "api_fora",
+  "msg": "URL restaurada (BrasilAPI)",
+  "feriados_url": "https://brasilapi.com.br/api/feriados/v1/{ano}"
+ },
+ {
+  "t": 8.0,
+  "cenario": "api_fora",
+  "msg": "S3 consulta a BrasilAPI de novo com sucesso: em 2.8 s",
+  "valor": null
+ },
+ {
+  "t": 18.6,
+  "cenario": "api_alterada",
+  "msg": "antes",
+  "modo": 1,
+  "politica": "flash",
+  "feriados_ok": true,
+  "consulta_ok": true,
+  "porta_online": true,
+  "porta_modo": 1,
+  "barreira": "livre",
+  "barreira_rx": 72,
+  "lora_rx": 150,
+  "uptime_s": 943
+ },
+ {
+  "t": 19.6,
+  "cenario": "api_alterada",
+  "msg": "hoje marcado como feriado na API simulada",
+  "date": "2026-11-05",
+  "name": "Feriado de teste"
+ },
+ {
+  "t": 20.1,
+  "cenario": "api_alterada",
+  "msg": "S3 apontado para a API simulada da central",
+  "feriados_url": "http://192.168.0.81:8095/api/simulada/feriados/{ano}"
+ },
+ {
+  "t": 20.5,
+  "cenario": "api_alterada",
+  "msg": "S3 muda o modo da sala para 0 (fechada, feriado): em 0.4 s",
+  "valor": null
+ },
+ {
+  "t": 40.4,
+  "cenario": "api_alterada",
+  "msg": "porta aplica o modo 0 (LoRa): em 19.9 s",
+  "valor": null
+ },
+ {
+  "t": 40.4,
+  "cenario": "api_alterada",
+  "msg": "tempo total da troca da URL até a porta",
+  "s": 20.8
+ },
+ {
+  "t": 41.2,
+  "cenario": "api_alterada",
+  "msg": "URL de volta para a BrasilAPI e feriado de teste removido",
+  "feriados_url": "https://brasilapi.com.br/api/feriados/v1/{ano}",
+  "removida": "2026-11-05"
+ },
+ {
+  "t": 44.0,
+  "cenario": "api_alterada",
+  "msg": "modo volta a 1: em 2.8 s",
+  "valor": null
+ },
+ {
+  "t": 71.3,
+  "cenario": "api_alterada",
+  "msg": "porta volta ao modo 1: em 27.3 s",
+  "valor": null
+ },
+ {
+  "t": 81.7,
+  "cenario": "broker",
+  "msg": "antes",
+  "modo": 1,
+  "politica": "flash",
+  "feriados_ok": true,
+  "consulta_ok": true,
+  "porta_online": true,
+  "porta_modo": 1,
+  "barreira": "livre",
+  "barreira_rx": 74,
+  "lora_rx": 154,
+  "uptime_s": 1006
+ },
+ {
+  "t": 82.2,
+  "cenario": "broker",
+  "msg": "parando o broker (porteiro-mosquitto)",
+  "ok": true,
+  "saida": "porteiro-mosquitto"
+ },
+ {
+  "t": 127.6,
+  "cenario": "broker",
+  "msg": "45 s sem broker: o S3 segue com a política da flash, LoRa e barreira",
+  "modo": 1,
+  "politica": "flash",
+  "feriados_ok": true,
+  "consulta_ok": true,
+  "porta_online": true,
+  "porta_modo": 1,
+  "barreira": "livre",
+  "barreira_rx": 76,
+  "lora_rx": 157,
+  "uptime_s": 1052
+ },
+ {
+  "t": 128.0,
+  "cenario": "broker",
+  "msg": "central sem broker",
+  "nos": {
+   "porteiro-s3": {
+    "online": 0,
+    "visto_ha_s": 45.9
+   },
+   "porta": {
+    "online": 1,
+    "visto_ha_s": 56.8
+   }
+  }
+ },
+ {
+  "t": 128.5,
+  "cenario": "broker",
+  "msg": "subindo o broker",
+  "ok": true,
+  "saida": "porteiro-mosquitto"
+ },
+ {
+  "t": 143.2,
+  "cenario": "broker",
+  "msg": "S3 de volta na central (status visto há < 10 s): em 14.8 s",
+  "valor": null
+ },
+ {
+  "t": 174.2,
+  "cenario": "broker",
+  "msg": "leitura da barreira gravada de novo na central: em 31.0 s",
+  "valor": [
+   {
+    "ts": 1793851027.0,
+    "estado": "livre",
+    "contraste_mv": 451
+   }
+  ]
+ },
+ {
+  "t": 174.6,
+  "cenario": "broker",
+  "msg": "depois",
+  "modo": 1,
+  "politica": "mqtt",
+  "feriados_ok": true,
+  "consulta_ok": true,
+  "porta_online": true,
+  "porta_modo": 1,
+  "barreira": "livre",
+  "barreira_rx": 78,
+  "lora_rx": 161,
+  "uptime_s": 1099,
+  "barreira_rx_durante": 2
+ },
+ {
+  "t": 185.0,
+  "cenario": "central",
+  "msg": "antes",
+  "modo": 1,
+  "politica": "mqtt",
+  "feriados_ok": true,
+  "consulta_ok": true,
+  "porta_online": true,
+  "porta_modo": 1,
+  "barreira": "livre",
+  "barreira_rx": 78,
+  "lora_rx": 161,
+  "uptime_s": 1109
+ },
+ {
+  "t": 186.1,
+  "cenario": "central",
+  "msg": "parando a central (porteiro-central)",
+  "ok": true,
+  "saida": "porteiro-central"
+ },
+ {
+  "t": 226.5,
+  "cenario": "central",
+  "msg": "40 s sem central: o S3 e a porta seguem",
+  "modo": 1,
+  "politica": "mqtt",
+  "feriados_ok": true,
+  "consulta_ok": true,
+  "porta_online": true,
+  "porta_modo": 1,
+  "barreira": "livre",
+  "barreira_rx": 79,
+  "lora_rx": 163,
+  "uptime_s": 1151
+ },
+ {
+  "t": 226.9,
+  "cenario": "central",
+  "msg": "subindo a central",
+  "ok": true,
+  "saida": "porteiro-central"
+ },
+ {
+  "t": 234.4,
+  "cenario": "central",
+  "msg": "central gravando leituras de novo: em 7.5 s",
+  "valor": [
+   {
+    "ts": 1793851087.0,
+    "estado": "livre",
+    "contraste_mv": 449
+   }
+  ]
+ },
+ {
+  "t": 234.8,
+  "cenario": "central",
+  "msg": "leituras gravadas desde a parada (as do período parado não ficam no broker: tópico não retido)",
+  "n": 1
+ },
+ {
+  "t": 245.2,
+  "cenario": "barreira",
+  "msg": "antes",
+  "modo": 1,
+  "politica": "mqtt",
+  "feriados_ok": true,
+  "consulta_ok": true,
+  "porta_online": true,
+  "porta_modo": 1,
+  "barreira": "livre",
+  "barreira_rx": 80,
+  "lora_rx": 164,
+  "uptime_s": 1169
+ },
+ {
+  "t": 246.3,
+  "cenario": "barreira",
+  "msg": "C3 da barreira parado (modo de gravação)",
+  "ok": true,
+  "saida": [
+   "Staying in bootloader."
+  ]
+ },
+ {
+  "t": 347.3,
+  "cenario": "barreira",
+  "msg": "100 s sem a barreira: o S3 não recebe mais",
+  "barreira_rx_novos": 0
+ },
+ {
+  "t": 349.0,
+  "cenario": "barreira",
+  "msg": "C3 reiniciado",
+  "ok": true,
+  "saida": [
+   "Hard resetting via RTS pin..."
+  ]
+ },
+ {
+  "t": 352.5,
+  "cenario": "barreira",
+  "msg": "barreira de volta no S3: em 3.5 s",
+  "valor": null
+ },
+ {
+  "t": 352.5,
+  "cenario": "barreira",
+  "msg": "tempo total fora",
+  "s": 106.2
+ },
+ {
+  "t": 371.2,
+  "cenario": "porta",
+  "msg": "antes",
+  "modo": 1,
+  "politica": "mqtt",
+  "feriados_ok": true,
+  "consulta_ok": true,
+  "porta_online": true,
+  "porta_modo": 2,
+  "barreira": "livre",
+  "barreira_rx": 81,
+  "lora_rx": 170,
+  "uptime_s": 1295
+ },
+ {
+  "t": 371.2,
+  "cenario": "porta",
+  "msg": "nó da porta parado (EN em nível baixo pela USB)"
+ },
+ {
+  "t": 453.4,
+  "cenario": "porta",
+  "msg": "S3 marca a porta offline: em 82.3 s",
+  "valor": null
+ },
+ {
+  "t": 453.4,
+  "cenario": "porta",
+  "msg": "nó da porta solto",
+  "fora_s": 82.3
+ },
+ {
+  "t": 456.3,
+  "cenario": "porta",
+  "msg": "porta online de novo no S3: em 2.8 s",
+  "valor": null
+ },
+ {
+  "t": 475.2,
+  "cenario": "porteiro",
+  "msg": "antes",
+  "modo": 1,
+  "politica": "mqtt",
+  "feriados_ok": true,
+  "consulta_ok": true,
+  "porta_online": true,
+  "porta_modo": 2,
+  "barreira": "livre",
+  "barreira_rx": 85,
+  "lora_rx": 176,
+  "uptime_s": 1399
+ },
+ {
+  "t": 475.7,
+  "cenario": "porteiro",
+  "msg": "S3 parado (modo de gravação)",
+  "ok": true
+ },
+ {
+  "t": 587.9,
+  "cenario": "porteiro",
+  "msg": "porta entra em modo seguro sem o porteiro",
+  "s": 112.7,
+  "linha": "W (120293) PORTA: nenhum quadro do porteiro ha 120 s: modo seguro (porta trancada)"
+ },
+ {
+  "t": 588.5,
+  "cenario": "porteiro",
+  "msg": "S3 reiniciado",
+  "ok": true
+ },
+ {
+  "t": 593.4,
+  "cenario": "porteiro",
+  "msg": "S3 responde na rede: em 4.9 s",
+  "valor": null
+ },
+ {
+  "t": 598.7,
+  "cenario": "porteiro",
+  "msg": "S3 com relógio, política e modo 1: em 5.3 s",
+  "valor": null
+ },
+ {
+  "t": 600.7,
+  "cenario": "porteiro",
+  "msg": "porta sai do modo seguro",
+  "s": 12.2
+ }
+]

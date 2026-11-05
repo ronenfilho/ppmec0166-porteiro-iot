@@ -1,8 +1,8 @@
 # Segurança da comunicação: LoRa e MQTT
 
-Atualizado em 04/nov/2026. Cobre os dois enlaces dos dispositivos:
+Atualizado em 05/nov/2026. Cobre os dois enlaces dos dispositivos:
 
-- **LoRa**, entre o porteiro (ESP32-S3, gateway) e o nó da porta (ESP32 DevKit + shield T-Higrow);
+- **LoRa**, entre o porteiro (ESP32-S3, gateway), o nó da porta (ESP32 DevKit + shield T-Higrow) e o nó da barreira (ESP32-C3 + shield T-Higrow);
 - **MQTT**, entre o S3 e o broker Mosquitto do servidor central.
 
 ## Modelo de ameaça
@@ -24,6 +24,7 @@ Fora do escopo: comprometimento do próprio servidor central e bloqueio de rádi
 | **Anti-repetição** | quem recebe só aceita contador maior que o último daquela origem. O nó da porta grava na NVS o último ABRIR aceito **antes** de acionar. | Gravar um ABRIR e retransmitir depois |
 | **Anti-repetição do RFID no S3** *(novo, nov/2026)* | o S3 grava na NVS o contador da última leitura de tag aceita | Gravar a leitura de uma tag autorizada e retransmitir **depois de um reinício do S3**. Antes da correção, o S3 começava com o último contador da porta igual a 0 e aceitava a leitura antiga, decidia "liberado" e mandava ABRIR. |
 | **Recência do ABRIR (eco)** *(novo, nov/2026)* | o ABRIR leva o último contador da porta que o S3 recebeu. A porta só aciona se esse eco estiver entre os seus **4 quadros mais recentes**: STATUS a cada 30 s, mais ACK e RFID. Com eco velho, responde `ECO_ANTIGO`, e o S3 remonta o ABRIR uma vez. | **ABRIR retido:** gravado com o rádio da porta bloqueado e entregue horas depois. O contador nunca foi usado, então só o anti-repetição o aceitaria. Com o eco, a janela cai para cerca de 1–2 minutos. |
+| **Origem conferida por tipo** *(novo, nov/2026)* | as três placas têm a mesma chave. A porta só aceita ABRIR, NEGAR e MODO do porteiro e BARREIRA da barreira; o S3 só aceita STATUS, ACK e RFID da porta e BARREIRA da barreira | Um nó comprometido (por exemplo, a barreira, que fica no batente, mais exposta) mandar ABRIR ou forjar uma leitura de tag |
 | **Versão do quadro** | byte de versão `0xA8` (v2). Quadros da v1 (`0xA7`) são descartados. | Mistura de firmwares antigos e novos |
 
 **Teste na placa (04/nov/2026, pela bancada USB, opcode `A`):**
@@ -32,7 +33,7 @@ Fora do escopo: comprometimento do próprio servidor central e bloqueio de rádi
 |---|---|
 | ABRIR logo após reiniciar o S3 (eco 0) | Porta: `ABRIR #2926 recusado: eco antigo`. O S3 remontou como #2927, a porta abriu e confirmou. **255 ms** no total. |
 | ABRIR seguinte | #2928 aceito direto, **135 ms**, sem retransmissão |
-| Quadros de outro transmissor LoRa próximo (67 B) | Recusados na autenticação, nas duas placas |
+| Quadros de outro transmissor LoRa próximo (67 B) | Recusados na autenticação, nas placas do porteiro |
 
 ## Enlace MQTT (`firmware/s3-porteiro/main/sinc_mqtt.cpp` e broker no servidor)
 
@@ -51,14 +52,14 @@ Fora do escopo: comprometimento do próprio servidor central e bloqueio de rádi
 | Risco | Situação | Mitigação possível |
 |---|---|---|
 | **Chave LoRa e senha MQTT legíveis na flash** | `secrets.h` é compilado no firmware, sem *flash encryption* | Habilitar *flash encryption* e *NVS encryption* do ESP32. **Não foi habilitado porque queima eFuses de forma irreversível**; fica como decisão do Ronen. |
-| **Chave LoRa única e fixa** | a mesma chave nas duas placas, sem rotação | Para mais nós: chave por nó, derivada de uma chave mestra, e troca de chave com o campo de versão |
+| **Chave LoRa única e fixa** | a mesma chave nas três placas, sem rotação; a checagem de origem limita o que cada nó consegue fazer, mas quem extrai a chave de uma placa pode se passar por qualquer origem | Para mais nós: chave por nó, derivada de uma chave mestra, e troca de chave com o campo de versão |
 | **UID de tag MIFARE clonável** | o RC522 lê só o UID, que pode ser copiado para outra tag | Cartões com autenticação criptográfica (MIFARE DESFire) ou PIN além da tag |
 | **Credencial MQTT por senha** | senha por dispositivo dentro do TLS | TLS mútuo (certificado de cliente por placa) no lugar da senha |
-| **`ABRIR` do MQTT sem validade** | o S3 não tem relógio sincronizado (sem SNTP), então o comando não carrega horário | Sessão limpa e TLS já impedem repetição e entrega tardia; SNTP + validade de poucos segundos fecharia o caso de broker comprometido |
+| **`ABRIR` do MQTT sem validade** | o comando `ABRIR` publicado pela central não carrega horário, embora o S3 já tenha relógio por SNTP | Sessão limpa e TLS já impedem repetição e entrega tardia; um horário no comando com validade de poucos segundos fecharia o caso de broker comprometido |
 | **Tag de GCM de 8 B** | 64 bits de autenticação | Adequado ao volume de quadros de uma porta. Para muito tráfego, 12–16 B. |
 
 ## Operação
 
-- **As duas placas precisam de firmware da mesma versão do enlace**: ao mudar o formato, gravar o S3 e o nó da porta juntos.
-- **Apagou a NVS de uma placa** (`erase_flash`)? Apague a da outra também. Senão o contador recomeça e o outro lado recusa os quadros como repetição.
-- **Trocar a chave LoRa:** gerar 32 dígitos hexadecimais aleatórios (`openssl rand -hex 16`), pôr em `LORA_CHAVE` nos dois `secrets.h`, gravar as duas placas e apagar a NVS das duas.
+- **As três placas precisam de firmware da mesma versão do enlace**: ao mudar o formato, gravar o S3, o nó da porta e o nó da barreira juntos.
+- **Apagou a NVS de uma placa** (`erase_flash`)? Apague a das outras também. Senão o contador recomeça e o outro lado recusa os quadros como repetição.
+- **Trocar a chave LoRa:** gerar 32 dígitos hexadecimais aleatórios (`openssl rand -hex 16`), pôr em `LORA_CHAVE` nos três `secrets.h`, gravar as três placas e apagar a NVS de todas.

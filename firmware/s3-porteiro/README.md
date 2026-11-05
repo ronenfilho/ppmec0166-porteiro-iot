@@ -18,7 +18,7 @@ Resultados: [marco 1](../../docs/resultados/marco1.md) · [marco 2](../../docs/r
 O S3 decide **quem entra e quando**, pela regra de [docs/sala-de-aula.md](../../docs/sala-de-aula.md): `livres`, exceções `bloquear`/`liberar`, feriado e horário da turma com tolerância. Vale para o rosto e para a tag RFID. A função de decisão é pura (`main/politica.cpp`) e tem teste de host com os casos do documento:
 
 ```
-./test_host/rodar.sh      # c++ do sistema + cJSON do ESP-IDF; 35 casos
+./test_host/rodar.sh      # c++ do sistema + cJSON do ESP-IDF; 40 casos
 ```
 
 | Peça | Arquivo | O que faz |
@@ -29,7 +29,7 @@ O S3 decide **quem entra e quando**, pela regra de [docs/sala-de-aula.md](../../
 | Rosto | `web_server.cpp` | Só abre se a regra liberar a pessoa reconhecida, pelo **id global** do servidor (`sinc.map`). Cadastro só local, sem id global, conta como `desconhecido` |
 | RFID | `lora_porta.cpp` | UID → pessoa pela tabela `tags` da política, mais a regra. `ABRIR` ou `NEGAR` pelo LoRa. O servidor só registra |
 | Modo da sala | `contexto.cpp` | Calculado a cada 5 s e quando a política ou os feriados mudam. Quadro `ENLACE_MODO` ao nó na mudança e a cada 60 s, sem ACK |
-| Sensor | `lora_porta.cpp` | Quadro `ENLACE_SENSOR` do nó → `porteiro/porta/sensor` com o `ts` do relógio do S3 |
+| Barreira | `lora_porta.cpp` | Quadro `ENLACE_BARREIRA` do nó da barreira (origem 3) → `porteiro/porta/sensor` com o `ts` do relógio do S3 |
 
 A resposta de `POST /api/consulta` traz `acesso` (`liberado`, `motivo`, `turma_id`, `turma`, `feriados_ok`, `modo`) e o mesmo `acesso` em cada rosto. A página mostra ao aluno a razão da recusa (por exemplo, "Fora do horário da sua turma", "Feriado: sala bloqueada").
 

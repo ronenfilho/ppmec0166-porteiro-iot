@@ -56,7 +56,7 @@ Medido com as placas a cerca de 1 m:
 
 Os acessos decididos pela central aparecem nos eventos e no dashboard. Os decididos localmente ainda não são registrados.
 
-**Alimentação dos módulos:** pelo barramento da protoboard, com o VIN do DevKit na linha + (5 V) e o GND na linha −. O relé, o servo e o buzzer usam a linha +, e o LED RGB só usa o GND. Um capacitor de 100–470 µF entre as linhas segura os picos do servo.
+**Alimentação dos módulos:** pelo barramento da protoboard, com o VIN do DevKit na linha + (5 V) e o GND na linha −. O relé e o servo usam a linha + (o buzzer, só o GPIO e o GND), e o LED RGB só usa o GND. Um capacitor de 100–470 µF entre as linhas segura os picos do servo.
 
 ## Borda: barreira de laser e decisões locais (nov/2026)
 

@@ -37,7 +37,7 @@ struct Trava {
 
 constexpr int LORA_TENTATIVAS = 3;
 constexpr int LORA_ESPERA_ACK_MS = 700;      // ABRIR (~50 ms no ar) + gravação na NVS do nó + ACK (~50 ms) com folga
-constexpr int LORA_INTERVALO_ABRIR_S = 5;    // o nó mantém a porta aberta por 3 s
+constexpr int LORA_INTERVALO_ABRIR_S = 5;    // o nó mantém a porta aberta por 5 s (PORTA_TEMPO_ABERTA_MS)
 constexpr int LORA_PORTA_OFFLINE_S = 90;     // o nó manda STATUS a cada ~30 s
 
 enum class Quadro : uint8_t { Abrir, Negar, Modo };
