@@ -17,7 +17,7 @@ from datetime import datetime
 
 import serial
 
-SERVIDOR = "decode@100.96.25.111"
+SERVIDOR = os.environ.get("PORTEIRO_SERVIDOR", "usuario@servidor")  # destino SSH/SCP do servidor de testes
 PORTA_USB = "/dev/cu.usbserial-0001"
 S3_USB = "/dev/cu.usbmodem21101"
 ESPTOOL = [sys.executable, "-m", "esptool"]
