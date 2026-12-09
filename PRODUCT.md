@@ -20,7 +20,7 @@ A decisão acontece na borda: o S3 reconhece sem nuvem e abre a porta mesmo com 
 
 ## Operating Context
 
-- Acesso pela tailnet do autor: `https://decode-optiplex-7010.tail9ca988.ts.net:8443`, com login HTTP Basic.
+- Acesso pela tailnet do autor: `https://<host-do-servidor>.<tailnet>.ts.net:8443`, com login HTTP Basic.
 - Usado no computador e no celular. A câmera do navegador funciona porque a página é servida em HTTPS.
 - A análise histórica fica no Grafana (`:8444`). O painel liga para ele em vez de duplicá-lo.
 

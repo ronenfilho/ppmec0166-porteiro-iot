@@ -10,7 +10,7 @@ Servidor de destino: Linux 24/7 do autor (Ubuntu 24.04, Docker, Tailscale), em `
 FastAPI + SQLite + ponte MQTT, em Docker no servidor (`porteiro-central`, `--network host`, `--restart unless-stopped`).
 A especificação e os contratos da sala de aula estão em [`docs/sala-de-aula.md`](../docs/sala-de-aula.md).
 
-- **Acesso ao painel:** `https://decode-optiplex-7010.tail9ca988.ts.net:8443`, só pela tailnet (`tailscale serve`), com login HTTP Basic por usuário.
+- **Acesso ao painel:** `https://<host-do-servidor>.<tailnet>.ts.net:8443`, só pela tailnet (`tailscale serve`), com login HTTP Basic por usuário.
 - **Ouve:** o uvicorn fica em 127.0.0.1:8090. A API simulada de feriados tem um listener próprio na rede local (ver abaixo).
 - **Fala com o broker:** pelo listener local 127.0.0.1:1883, com o usuário `servidor`.
 
@@ -184,7 +184,7 @@ cd servidor && uv venv .venv && uv pip install -r requirements-dev.txt   # uma v
 
 Grafana 11.6 em Docker no servidor (`porteiro-grafana`, `--restart unless-stopped`).
 
-- **Acesso:** `https://decode-optiplex-7010.tail9ca988.ts.net:8444`, só pela tailnet, com login próprio. A senha fica em `~/Workspace/porteiro-iot/grafana.env`, fora do Git.
+- **Acesso:** `https://<host-do-servidor>.<tailnet>.ts.net:8444`, só pela tailnet, com login próprio. A senha fica em `~/Workspace/porteiro-iot/grafana.env`, fora do Git.
 - **Fonte de dados:** o plugin `frser-sqlite-datasource` lê o mesmo SQLite da central, sem um segundo banco.
 - **Provisionamento:** datasource e dashboard ficam versionados em `grafana/provisioning/`. O dashboard não é editável pela interface: para mudar, edite o JSON e reinicie o contêiner.
 
