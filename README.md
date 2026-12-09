@@ -5,6 +5,14 @@
 - **Disciplina:** PPMEC0166 - Tópicos Avançados em Sistemas Mecatrônicos 3 (Princípios de Internet das Coisas)
 - **Professor:** Jones Yudi Mori Alves da Silva
 
+## Vídeo
+
+<video src="https://github.com/ronenfilho/ppmec0166-porteiro-iot/raw/main/docs/video/porteiro-iot-video.mp4" poster="docs/video/capa-video.jpg" controls width="100%"></video>
+
+[![Assistir ao vídeo narrado (4 min 58 s)](docs/video/capa-video.jpg)](docs/video/porteiro-iot-video.mp4)
+
+Vídeo narrado do projeto: problema, arquitetura, os quatro cenários da demonstração, segurança e limitações. Se o player acima não aparecer, clique na imagem para abrir o vídeo.
+
 ## Objetivo
 
 Porteiro de sala de aula: restringe a entrada de alunos aos horários das turmas (professores carregam a lista do SIGAA; feriados da BrasilAPI fecham a sala, com exceções). Sistema IoT de três nós LoRa e um servidor on-premise, em que toda a inferência de visão roda **no microcontrolador**:
