@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/6da9e2ee-3b5a-4db3-8934-0170562ceed5
+
 # Porteiro IoT — Edge AI no ESP32-S3
 
 - **Autor:** Ronen Rodrigues Silva Filho
