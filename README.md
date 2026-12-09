@@ -43,6 +43,7 @@ A decisão e a base biométrica ficam no nó fixo; o celular atua apenas como c�
 | [docs/seguranca.md](docs/seguranca.md) | Modelo de ameaça, proteções LoRa e MQTT, testes e riscos remanescentes |
 | [docs/falhas.md](docs/falhas.md) | Matriz de falhas com o comportamento esperado e o medido nas placas e no servidor |
 | [docs/roteiro-demo.md](docs/roteiro-demo.md) | Roteiro da apresentação de 15 min e dos quatro cenários da demonstração |
+| [docs/video/porteiro-iot-video.mp4](docs/video/porteiro-iot-video.mp4) | Vídeo narrado do projeto (4 min 58 s, 1080p): problema, arquitetura, os quatro cenários da demonstração, segurança e limitações |
 
 ## Hardware
 
