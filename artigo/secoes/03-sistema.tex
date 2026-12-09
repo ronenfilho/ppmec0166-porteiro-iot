@@ -3,11 +3,15 @@
 
 \section{Arquitetura do Sistema}\label{sec:sistema}
 
-O Porteiro IoT é composto por um nó de inferência baseado em ESP32-S3, que concentra toda a
-percepção e a base biométrica, e por um nó atuador baseado em ESP32-WROOM, que recebe apenas
-eventos. O celular do usuário atua somente como câmera remota e interface: ele não executa
-nenhum modelo e não armazena nenhuma informação biométrica. A Fig.~\ref{fig:arquitetura}
-resume o fluxo de dados.
+O Porteiro IoT é composto por três nós ligados por LoRa e por um servidor \emph{on-premise}.
+O nó de inferência, baseado em ESP32-S3, concentra a percepção facial, a base biométrica e a
+regra de acesso, e faz o papel de \emph{gateway} (origem~1). O nó da porta (origem~2, ESP32
+DevKit) lê tags RFID e aciona servo, relé, LED e \emph{buzzer}, e o nó da barreira (origem~3,
+ESP32-C3) mede a passagem por um feixe de laser e um LDR. O servidor recebe os eventos e
+oferece painel e cadastro, mas não decide. O celular do usuário atua somente como câmera
+remota e interface: ele não executa nenhum modelo e não armazena nenhuma informação
+biométrica. A Fig.~\ref{fig:arquitetura} resume o fluxo de dados; a avaliação deste artigo
+concentra-se no nó de inferência, e a integração é descrita na Seção~\ref{sec:integracao}.
 
 \subsection{Hardware e ambiente de software}
 
@@ -17,10 +21,8 @@ O nó de inferência é um módulo ESP32-S3 N16R8 (revisão v0.2): processador X
 3.3.13~\cite{espdl}, com os componentes \texttt{human\_face\_detect} 0.4.2,
 \texttt{human\_face\_recognition} 0.3.2 e \texttt{pedestrian\_detect} 0.3.2, todos com
 modelos quantizados em 8~bits~\cite{jacob2018quantization} e embutidos na \emph{flash}. O nó
-atuador previsto é um ESP32-WROOM-32 com LCD 16$\times$2 (I\textsuperscript{2}C), LED RGB,
-\emph{buzzer} e relé que simula a fechadura, assinante de eventos publicados pelo S3 via
-MQTT~\cite{sis:mqtt5}; ele está \textbf{em integração} e não faz parte
-dos resultados deste artigo. A rede é Wi-Fi de 2,4~GHz em modo estação; se a rede configurada
+da porta é um ESP32 DevKit com leitor RFID RC522, servo SG90 que faz a trava, relé, LED RGB e
+\emph{buzzer}; o S3 publica os eventos por MQTT~\cite{sis:mqtt5} para o servidor. A rede é Wi-Fi de 2,4~GHz em modo estação; se a rede configurada
 não responder em 20~s, o S3 cria o próprio ponto de acesso, o que torna a demonstração
 independente da infraestrutura local.
 
@@ -53,8 +55,9 @@ independente da infraestrutura local.
         fit=(http) (fila) (dec) (ped) (face) (mfn) (busca) (base) (json)] (s3) {};
   \node[anchor=north east, font=\scriptsize\bfseries] at (s3.north east) {ESP32-S3 N16R8};
   % nó atuador (planejado)
-  \node[plan, text width=40mm] (wroom) at (0,-8.45)
-    {ESP32-WROOM atuador (em integração)\\ LCD, LED RGB, \emph{buzzer}, relé};
+  \node[blk, text width=22mm] (porta) at (-2.6,-8.6) {Nó da porta\\ RFID, servo, relé};
+  \node[blk, text width=22mm] (barr) at (0,-8.6) {Nó da barreira\\ laser + LDR};
+  \node[ext, text width=22mm] (serv) at (2.6,-8.6) {Servidor\\ MQTT/TLS, SQLite};
   % arestas
   \draw[arr] (cel) -- node[right, font=\tiny] {HTTP POST \texttt{image/jpeg}} (http);
   \draw[arr] (http) -- (fila);
@@ -67,10 +70,13 @@ independente da infraestrutura local.
   \draw[arr] (ped.south) -- (ped.south |- json.north);
   \draw[arr] (busca.south) -- (busca.south |- json.north);
   \draw[arr] (json.west) -- ++(-0.45,0) |- node[pos=0.25, left, font=\tiny, align=right] {JSON} (cel.west);
-  \draw[arr, dashed] (json) -- node[right, font=\tiny] {MQTT: só eventos} (wroom);
+  \draw[arr] (json.south) ++(-1.6,0) -- node[left, font=\tiny] {LoRa} (porta.north);
+  \draw[<->, thick] (json.south) -- node[right, font=\tiny] {LoRa} (barr.north);
+  \draw[arr] (json.south) ++(1.6,0) -- node[right, font=\tiny] {MQTT: eventos} (serv.north);
 \end{tikzpicture}
 \caption{Arquitetura do Porteiro IoT. Toda a inferência e a base de \emph{embeddings} ficam
-no ESP32-S3; o celular só captura e exibe. Tracejado: nó atuador e publicação MQTT, em integração.}
+no ESP32-S3; o celular só captura e exibe. Os nós da porta e da barreira falam com o S3 por LoRa
+(AES-128-GCM), e o servidor recebe só eventos por MQTT com TLS.}
 \label{fig:arquitetura}
 \end{figure}
 
@@ -188,8 +194,30 @@ com as ferramentas do ESP-IDF e gravados junto com o firmware.
 A biometria facial é dado pessoal sensível pela LGPD~\cite{lgpd2018}, e o sistema foi desenhado
 para minimizá-la. (i)~A base guarda apenas \emph{embeddings} e nomes, nunca fotos; a imagem
 recebida existe só na PSRAM durante a requisição. (ii)~Nenhuma imagem ou \emph{embedding} sai do
-nó: a decisão é tomada no S3, e o canal MQTT previsto transporta apenas eventos. (iii)~Cadastro
+nó: a decisão é tomada no S3, e o canal MQTT transporta apenas eventos. (iii)~Cadastro
 e exclusão, individual ou total, exigem um \emph{token} de administrador, e o cadastro pressupõe
 consentimento. (iv)~A decisão não depende do aparelho de quem pede acesso, já que o celular não
-calcula o veredito. Como limitação declarada, o HTTP do S3 opera sem TLS, o que restringe o uso a
-uma rede local isolada.
+calcula o veredito. O S3 serve a página e a API também em HTTPS (porta 443, certificado autoassinado),
+necessário para o vídeo ao vivo no navegador, e o MQTT usa TLS 1.2 com ACL por dispositivo. A
+avaliação deste artigo, porém, foi feita em HTTP na rede local, e o \emph{token} de administrador
+trafegava em claro nessa configuração.
+
+\subsection{Integração: LoRa, regra de acesso e servidor}\label{sec:integracao}
+
+\textbf{Enlace LoRa.} Os três nós se comunicam em 915~MHz (SF7, 125~kHz) com quadros cifrados e
+autenticados por AES-128-GCM, em que o \emph{nonce} é a origem mais um contador crescente guardado
+na NVS. A anti-repetição exige contador maior que o último da origem, a recência é conferida
+pelo eco do último contador da porta que o S3 recebeu, e cada tipo de quadro só vale da sua
+origem: ABRIR, NEGAR e MODO só vêm do S3, e BARREIRA só da barreira. Assim, o nó da barreira,
+mais exposto no batente, não consegue comandar a porta.
+
+\textbf{Regra de acesso e contexto.} O S3 decide por pessoa: livres, exceções criadas pelo
+professor, feriado e horário da turma com tolerância. O feriado vem da BrasilAPI em HTTPS, com a
+lista guardada na NVS para o caso de a API falhar, e o relógio vem de SNTP; sem relógio ou sem
+política, o S3 só libera os livres. Com o broker ou o servidor parados, a decisão continua local,
+pela última política guardada na \emph{flash}.
+
+\textbf{Barreira e porta.} A barreira mede o contraste a cada 100~ms e declara o feixe cortado
+quando ele fica abaixo de 230~mV em duas leituras seguidas. Com a porta aberta, o retorno a livre
+caracteriza uma passagem, e a porta tranca 1~s depois. Sem o gateway por 120~s, a porta entra em
+modo seguro e permanece trancada.

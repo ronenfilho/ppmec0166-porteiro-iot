@@ -380,3 +380,30 @@ primeiro a detecção (0,75 e 0,33) e depois o reconhecimento (DIR@0,50 $\leq$ 0
 A Fig.~\ref{fig:amostras}(e--h) mostra o efeito numa sonda: a similaridade cai de 0,80 no
 original para 0,63 com pouca luz, ainda reconhecida, e para 0,34 e 0,33 com desfoque forte e
 oclusão da boca e do nariz, ambas recusadas.
+
+\subsection{Comportamento em falha do sistema integrado}\label{sec:res-falhas}
+Com o sistema integrado, o comportamento em falha foi medido em nove cenários nas placas e no servidor reais (resultados brutos em \texttt{docs/resultados/falhas/}). Os cenários F1 a F7 foram provocados por \textit{script}, e F8 e F9, na bancada. A Tabela~\ref{tab:falhas} resume o comportamento observado e o tempo medido. Nenhum cenário deixou a porta aberta: sem o \textit{gateway}, a porta tranca em modo seguro após 120~s; sem a API de feriados, o S3 mantém a lista da NVS; com o broker ou a central parados, a decisão continua local; e uma resposta alterada da API (a sala passa a feriado) fecha a sala em 0,4~s no S3 e em 19,9~s na porta.
+
+\begin{table}[!t]
+\centering
+\caption{Matriz de falhas medida (5/nov/2026).}\label{tab:falhas}
+\scriptsize
+\begin{tabular}{@{}llp{3.1cm}r@{}}
+\toprule
+\# & Falha & Comportamento & Medido \\
+\midrule
+F1 & API de feriados fora & lista da NVS; modo mantido & 3,0~s \\
+F2 & API alterada & S3 fecha a sala (modo 0) & 0,4~s (S3) \\
+F3 & Broker parado & política da \textit{flash} & 14,8~s \\
+F4 & Central parada & S3 e porta sem alteração & 7,5~s \\
+F5 & Barreira parada & porta só pelo tempo, após 90~s & 3,5~s \\
+F6 & Porta parada & S3 marca a porta \textit{offline} & 82,3~s \\
+F7 & S3 parado & porta em modo seguro & 120~s \\
+F8 & Feixe obstruído & falha aos 10~s; não conta passagem & $\sim$200~ms \\
+F9 & S3 reinicia & só livres até o SNTP & $\sim$4,7~s \\
+\bottomrule
+\end{tabular}
+\\[2pt]\raggedright\scriptsize A coluna ``Medido'' é o tempo de detecção, ou de recuperação em F3, F4, F5, F8 e F9; não foram medidos Wi-Fi fora nem alcance LoRa além de cerca de 1~m.
+\end{table}
+
+Na barreira, o contraste medido em 602 amostras com o laser a 30~cm do LDR ficou entre 326 e 495~mV com o feixe livre e entre $-19$ e 142~mV cortado, e o limiar de 230~mV separa as duas faixas. Em uma passagem com a porta aberta, ela trancou 4,4~s após abrir, contra 5~s sem passagem.
