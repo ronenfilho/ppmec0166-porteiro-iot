@@ -1,7 +1,3 @@
-
-
-https://github.com/user-attachments/assets/6da9e2ee-3b5a-4db3-8934-0170562ceed5
-
 # Porteiro IoT — Edge AI no ESP32-S3
 
 - **Autor:** Ronen Rodrigues Silva Filho
@@ -10,8 +6,7 @@ https://github.com/user-attachments/assets/6da9e2ee-3b5a-4db3-8934-0170562ceed5
 - **Professor:** Jones Yudi Mori Alves da Silva
 
 ## Vídeo
-
-<video src="https://github.com/ronenfilho/ppmec0166-porteiro-iot/raw/main/docs/video/porteiro-iot-video.mp4" poster="docs/video/capa-video.jpg" controls width="100%"></video>
+https://github.com/user-attachments/assets/6da9e2ee-3b5a-4db3-8934-0170562ceed5
 
 [![Assistir ao vídeo narrado (4 min 58 s)](docs/video/capa-video.jpg)](docs/video/porteiro-iot-video.mp4)
 
