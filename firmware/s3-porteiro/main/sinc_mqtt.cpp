@@ -385,6 +385,11 @@ void sinc_start()
     esp_mqtt_client_config_t cfg = {};
     cfg.broker.address.uri = MQTT_URI;
     cfg.broker.verification.certificate = mqtt_ca_pem_start;
+#ifdef MQTT_DISPENSAR_NOME_CERT
+    // Só para bancada: o broker é alcançado por uma ponte (IP do Mac na rede do laboratório) que não consta no
+    // certificado. A CA continua validada; só o nome é dispensado. Definir a macro em secrets.h (fora do git).
+    cfg.broker.verification.skip_cert_common_name_check = true;
+#endif
     cfg.credentials.username = MQTT_USUARIO;
     cfg.credentials.client_id = NO;
     cfg.credentials.authentication.password = MQTT_SENHA;

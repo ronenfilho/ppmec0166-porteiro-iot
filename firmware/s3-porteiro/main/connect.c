@@ -314,6 +314,12 @@ esp_err_t wifi_connect_sta(const char *ssid, const char *pass, int timeout)
      */
     esp_wifi_set_ps(WIFI_PS_NONE);
 
+    /*
+     * Limita a potencia de transmissao a 11 dBm (unidade de 0,25 dBm). Alimentada por USB de um dock, a placa
+     * sofria brownout no pico de corrente do radio e reiniciava em loop antes de conectar.
+     */
+    esp_wifi_set_max_tx_power(44);
+
     EventBits_t result =
         xEventGroupWaitBits(
             wifi_events,
