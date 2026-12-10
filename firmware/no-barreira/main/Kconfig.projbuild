@@ -28,11 +28,17 @@ menu "No da barreira"
         range 0 4
         default 1
     config BARREIRA_LIMIAR_MV
-        int "Contraste minimo com o feixe livre (mV)"
-        default 230
+        int "Contraste para voltar a livre, com o feixe cortado (mV)"
+        default 190
         help
             Contraste = tensao no LDR com o laser desligado menos com ele ligado. Medido na bancada a 30 cm: feixe
-            livre 326-495 mV, cortado -19 a 142 mV.
+            livre 326-495 mV, cortado -19 a 142 mV. Em 10/dez/2026, no laboratorio, o contraste livre caiu para
+            205-270 mV (laser menos alinhado, luz ambiente maior).
+    config BARREIRA_LIMIAR_CORTE_MV
+        int "Contraste abaixo do qual o feixe livre passa a cortado (mV)"
+        default 150
+        help
+            Histerese: deve ficar abaixo de BARREIRA_LIMIAR_MV. Um corte real leva o contraste a ~0-24 mV.
     config BARREIRA_FALHA_S
         int "Cortado por mais que isso = falha (laser desalinhado ou obstruido), em s"
         default 10

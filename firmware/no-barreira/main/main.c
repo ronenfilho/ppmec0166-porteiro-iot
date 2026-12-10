@@ -2,8 +2,9 @@
 
    A cada 100 ms mede a tensão no LDR com o laser ligado e, 20 ms depois, desligado. O contraste (desligado − ligado)
    não depende da luz ambiente, e desligar o laser a cada leitura confirma que o LDR responde. Contraste abaixo do
-   limiar em 2 leituras seguidas = feixe cortado; acima em 2 leituras = livre; cortado por mais de BARREIRA_FALHA_S =
-   falha (laser desalinhado, apagado ou obstruído). Cada mudança vai na hora por LoRa (ENLACE_BARREIRA, cifrado, sem
+   BARREIRA_LIMIAR_CORTE_MV em 2 leituras seguidas = feixe cortado; acima de BARREIRA_LIMIAR_MV em 2 leituras = livre
+   (histerese: entre os dois o estado não muda); cada leitura é a média de um período da rede (17 ms); cortado por mais
+   de BARREIRA_FALHA_S = falha (laser desalinhado, apagado ou obstruído). Cada mudança vai na hora por LoRa (ENLACE_BARREIRA, cifrado, sem
    ACK, repetido uma vez contra colisão), e o estado também vai a cada BARREIRA_INTERVALO_S. A porta e o porteiro
    recebem o mesmo quadro: a porta decide localmente (tranca depois da passagem), o porteiro publica no MQTT. */
 #include <stdio.h>
@@ -16,6 +17,7 @@
 #include "esp_adc/adc_oneshot.h"
 #include "esp_log.h"
 #include "esp_random.h"
+#include "esp_rom_sys.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -38,16 +40,23 @@ static int64_t s_corte_desde_us;
 static bool s_reenviar;
 static int64_t s_reenviar_us;
 
+/* Média de AMOSTRAS leituras espaçadas de 1 ms: ~17 ms, um período inteiro da rede de 60 Hz (duas oscilações das
+   lâmpadas a 120 Hz). Com leituras coladas (menos de 1 ms no total) cada estado pegava uma fase da luz e o ruído da
+   iluminação entrava no contraste. */
+#define AMOSTRAS 17
+#define ESPACO_US 1000
+
 static int ler_mv(void)
 {
     int soma = 0;
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < AMOSTRAS; i++) {
         int bruto = 0, mv = 0;
         adc_oneshot_read(s_adc, CONFIG_BARREIRA_LDR_CANAL, &bruto);
         adc_cali_raw_to_voltage(s_cali, bruto, &mv);
         soma += mv;
+        esp_rom_delay_us(ESPACO_US);
     }
-    return soma / 8;
+    return soma / AMOSTRAS;
 }
 
 static uint16_t u16(int v)
@@ -94,8 +103,10 @@ static void avaliar(int64_t agora, int com, int sem)
     int contraste = sem - com;
     s_luz_mv = u16(com);
     s_contraste_mv = u16(contraste);
-    bool livre_agora = contraste >= CONFIG_BARREIRA_LIMIAR_MV;
     bool livre_antes = s_estado == ENLACE_FEIXE_LIVRE;
+    /* Histerese: livre só corta abaixo de LIMIAR_CORTE_MV; cortado (ou em falha) só volta a livre acima de
+       LIMIAR_MV. Entre os dois o estado não muda, então o ruído perto de um limiar único não gera cortes falsos. */
+    bool livre_agora = contraste >= (livre_antes ? CONFIG_BARREIRA_LIMIAR_CORTE_MV : CONFIG_BARREIRA_LIMIAR_MV);
 
     if (!livre_antes && s_estado == ENLACE_FEIXE_CORTADO && !livre_agora &&
         agora - s_corte_desde_us > CONFIG_BARREIRA_FALHA_S * 1000000LL) {
@@ -159,8 +170,8 @@ void app_main(void)
         ESP_LOGE(TAG, "LORA_CHAVE invalida no secrets.h (32 digitos hexadecimais)");
         return;
     }
-    ESP_LOGI(TAG, "no da barreira pronto: SX1276 0x%02x, laser GPIO%d, LDR no ADC1 canal %d, limiar %d mV", versao,
-             CONFIG_BARREIRA_PIN_LASER, CONFIG_BARREIRA_LDR_CANAL, CONFIG_BARREIRA_LIMIAR_MV);
+    ESP_LOGI(TAG, "no da barreira pronto: SX1276 0x%02x, laser GPIO%d, LDR no ADC1 canal %d, cortado < %d mV, livre >= %d mV", versao,
+             CONFIG_BARREIRA_PIN_LASER, CONFIG_BARREIRA_LDR_CANAL, CONFIG_BARREIRA_LIMIAR_CORTE_MV, CONFIG_BARREIRA_LIMIAR_MV);
 
     int64_t proximo_envio = esp_timer_get_time() + 2000000; /* primeiro estado depois de algumas leituras */
     int64_t proximo_log = 0;
@@ -186,6 +197,6 @@ void app_main(void)
             ESP_LOGI(TAG, "luz %d mV com laser, %d mV sem, contraste %d mV", com, sem, sem - com);
             proximo_log = agora + 5000000;
         }
-        vTaskDelay(pdMS_TO_TICKS(PERIODO_MS - 2 * ESTABILIZAR_MS));
+        vTaskDelay(pdMS_TO_TICKS(PERIODO_MS - 2 * ESTABILIZAR_MS - 2 * AMOSTRAS * ESPACO_US / 1000));
     }
 }
